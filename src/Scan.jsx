@@ -5,7 +5,7 @@ import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
 import { saProducts, find as findSaved, searchList } from './offline.js'
-import { swap } from './swap.js'
+import { swap, rate, healthier } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { hits, replacement } from './avoid.js'
@@ -163,6 +163,10 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
   }
 
   const canEat = name && kcal !== '' && grams > 0
+  const [sa, setSa] = useState({})
+  useEffect(() => { saProducts().then(setSa) }, [])
+  const rating = rate({ name, tags: found?.tags, kcal, p })
+  const brand = healthier(sa, { code, tags: found?.tags, kcal, p }, (n) => hits(n, data.avoid).length > 0)
   const suggestion = swap({ name, tags: found?.tags, kcal, p })
   const better = suggestion && !hits(suggestion.name, data.avoid).length ? suggestion : null
   const excluded = hits(`${name} ${found?.tags || ''}`, data.avoid)
@@ -172,6 +176,7 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
     <section>
       <h2>{found ? found.name : 'New product'}</h2>
       <p className="hint">Barcode {code}{found ? ` · from ${found.source || 'your saved products'}` : ''}</p>
+      {rating && <p className={`tag ${rating}`}>{{ healthy: '✅ Healthy choice', okay: '➖ Okay in moderation', unhealthy: '⚠️ Unhealthy for weight loss' }[rating]}</p>}
       {found && !found.source && <button className="plain" onClick={() => onForget(code)}>Not right? Forget my saved version</button>}
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
       {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}
@@ -192,6 +197,7 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
         <label>kcal per 100 g<input type="number" inputMode="decimal" min="0" max="900" value={kcal} onChange={(e) => setKcal(e.target.value)} /></label>
         <label>Protein per 100 g<input type="number" inputMode="decimal" min="0" max="100" value={p} onChange={(e) => setP(e.target.value)} /></label>
       </div>
+      {brand && <div className="note" role="status"><b>Healthier option in the same aisle: {brand.name}</b><br />{brand.kcal} kcal and {brand.p} g protein per 100 g, against {Math.round(kcal)} kcal and {Number(p) || 0} g here.</div>}
       {better && (
         <div className="note" role="status">
           <b>Better for weight loss, and usually cheaper: {better.name}</b>

@@ -33,3 +33,28 @@ export function swap({ name = '', tags = '', kcal, p = 0 }) {
   const better = alt.kcal < 0.8 * k || (alt.kcal > 0 && alt.p / alt.kcal > 1.3 * (protein / k))
   return better ? { name: alt.name, kcal: alt.kcal, p: alt.p } : null
 }
+
+// Healthy / okay / unhealthy from calories, protein and the junk-food rules above. null = not enough data.
+export function rate(x) {
+  if (x.kcal === '' || x.kcal == null) return null
+  const k = Number(x.kcal)
+  const protein = Number(x.p) || 0
+  if (swap(x) || (k >= 350 && protein < 8)) return 'unhealthy'
+  return protein / k >= 0.08 || k <= 60 ? 'healthy' : 'okay'
+}
+
+// A product from the built-in list in the same category (its most specific tag) with clearly fewer calories or more protein.
+// shortcut: only the ~1,300 products that carry category tags can be matched this way, so the rest fall back to swap().
+export function healthier(list, { code, tags = '', kcal, p = 0 }, skip = () => false) {
+  const cat = tags.trim().split(/\s+/).pop()
+  if (!cat || kcal === '' || kcal == null) return null
+  const k = Number(kcal)
+  const protein = Number(p) || 0
+  const score = (kc, pr) => kc - 10 * pr
+  let best = null
+  for (const [c, [name, kc, pr, , , t]] of Object.entries(list)) {
+    if (c === code || !t || t.split(' ').pop() !== cat || kc < 5 || kc > k * 1.05 || pr < protein * 0.9 || skip(name)) continue
+    if (score(kc, pr) < score(k, protein) - 20 && (!best || score(kc, pr) < score(best.kcal, best.p))) best = { code: c, name, kcal: kc, p: pr }
+  }
+  return best
+}

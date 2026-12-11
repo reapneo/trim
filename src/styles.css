@@ -39,3 +39,7 @@ nav button span { font-size: 1.3rem; }
 nav button[aria-current] { color: var(--accent); }
 summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; border-top: 1px solid var(--bg); }
 .note button { display: block; margin-top: 8px; }
+.tag { display: inline-block; border-radius: 999px; padding: 4px 12px; font-weight: 600; font-size: 0.9rem; }
+.tag.healthy { background: #d9f2dd; color: #1b5e20; }
+.tag.okay { background: #eceff1; color: #37474f; }
+.tag.unhealthy { background: #fde0dc; color: #b71c1c; }
