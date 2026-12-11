@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BrowserMultiFormatReader } from '@zxing/browser'
-import { DecodeHintType } from '@zxing/library'
+import { DecodeHintType, BarcodeFormat } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore } from './lookup.js'
@@ -10,18 +10,54 @@ import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { hits, replacement } from './avoid.js'
 
-const newReader = () => new BrowserMultiFormatReader(new Map([[DecodeHintType.TRY_HARDER, true]]))
-// the default camera stream is only 640x480, too coarse for small barcodes
-const VIDEO = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+// Only food barcodes: looking for every kind of code took about six times longer per camera frame.
+const HINTS = new Map([[DecodeHintType.TRY_HARDER, true], [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]]])
+const newReader = () => new BrowserMultiFormatReader(HINTS, { delayBetweenScanAttempts: 80 })
+const VIDEO = { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, advanced: [{ focusMode: 'continuous' }] }
+
+// Android's built-in reader is much better than the JavaScript one; iPhones do not have it.
+async function nativeDetector() {
+  if (!('BarcodeDetector' in window)) return null
+  const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e']
+  const supported = await window.BarcodeDetector.getSupportedFormats().catch(() => [])
+  return supported.includes('ean_13') ? new window.BarcodeDetector({ formats: formats.filter((f) => supported.includes(f)) }) : null
+}
+
+// Calls onCode once for the first barcode seen. Returns the same { stop } shape as the zxing reader.
+async function watch(video, onCode) {
+  const detector = await nativeDetector()
+  if (!detector) return newReader().decodeFromConstraints({ video: VIDEO }, video, (result, _, c) => { if (result) { c.stop(); onCode(result.getText()) } })
+  const stream = await navigator.mediaDevices.getUserMedia({ video: VIDEO })
+  let stopped = false
+  const stop = () => { stopped = true; stream.getTracks().forEach((t) => t.stop()) }
+  video.srcObject = stream
+  await video.play().catch(() => {})
+  const tick = async () => {
+    if (stopped) return
+    const [hit] = await detector.detect(video).catch(() => [])
+    if (stopped) return
+    if (hit) { stop(); onCode(hit.rawValue) } else setTimeout(tick, 100)
+  }
+  tick()
+  return { stop }
+}
 
 async function readPhoto(file) {
   const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = bitmap.width * scale
-  canvas.height = bitmap.height * scale
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  return newReader().decodeFromCanvas(canvas).getText()
+  const detector = await nativeDetector()
+  const [hit] = detector ? await detector.detect(bitmap).catch(() => []) : []
+  if (hit) return hit.rawValue
+  // a barcode that fails at one size often reads at another
+  let error
+  for (const size of [1600, 1000, 2400]) {
+    const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width * scale
+    canvas.height = bitmap.height * scale
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    try { return newReader().decodeFromCanvas(canvas).getText() } catch (e) { error = e }
+  }
+  throw error
 }
 
 function Camera({ onCode }) {
@@ -35,21 +71,13 @@ function Camera({ onCode }) {
   const tune = (constraint) => track.applyConstraints({ advanced: [constraint] }).catch(() => {})
   useEffect(() => {
     let controls, closed
-    const reader = newReader()
-    reader
-      .decodeFromConstraints({ video: VIDEO }, video.current, (result, _, c) => {
-        if (result && !closed) { closed = true; c.stop(); onCode(result.getText()) }
-      })
+    watch(video.current, (code) => { if (!closed) { closed = true; onCode(code) } })
       .then((c) => {
         controls = c
         if (closed) return c.stop()
         const t = video.current.srcObject?.getVideoTracks()[0]
         const range = t?.getCapabilities?.().zoom
-        if (range) {
-          const start = Math.min(2, range.max)
-          t.applyConstraints({ advanced: [{ zoom: start }] }).catch(() => {})
-          setZoom(start)
-        }
+        if (range) setZoom(t.getSettings().zoom ?? range.min) // the slider starts unzoomed
         setTrack(t)
       })
       .catch(() => setError('Camera not available. Allow camera access, or type the number under the barcode.'))
