@@ -29,12 +29,15 @@ export default function Today({ data, update, goals }) {
   const eaten = entries.reduce((t, e) => ({ kcal: t.kcal + e.kcal, p: t.p + e.p }), { kcal: 0, p: 0 })
   const done = data.habits[date] || {}
   const n = streak(data.days)
+  const lastWeigh = data.weights.at(-1)
+  const lost = data.weights.length > 1 ? data.weights[0].kg - lastWeigh.kg : 0
+  const burned = data.burn[date] || 0
   const left = goals.kcal - eaten.kcal
+  const walked = data.walk[date] || 0
+  const milestone = [20, 15, 10, 5, 2, 1].find((m) => lost >= m)
   const week = weekStats(data.log, goals.kcal)
   const glasses = data.water[date] || 0
-  const lastWeigh = data.weights.at(-1)
   const weighDue = !lastWeigh || (Date.parse(date) - Date.parse(lastWeigh.date)) / 864e5 >= 7
-  const lost = data.weights.length > 1 ? data.weights[0].kg - lastWeigh.kg : 0
   const yesterday = new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10)
   const yEntries = data.log.filter((e) => e.date === yesterday)
   const waistNow = data.waist.at(-1)
@@ -67,6 +70,7 @@ export default function Today({ data, update, goals }) {
       <section>
         <Bar label="Calories" value={eaten.kcal} max={goals.kcal} unit="kcal" over />
         <Bar label="Protein" value={eaten.p} max={goals.protein} unit="g" />
+        {burned > 0 && <p className="hint">⌚ Watch says you burned about {Math.round(burned)} kcal in activities today. Your target already includes normal activity, so do not eat these back.</p>}
         <p className="hint">{left >= 0 ? `${Math.round(left)} kcal left today` : `${Math.round(-left)} kcal over today`}</p>
         <p className="hint">{week.days ? `Last 7 days: ${week.avg} kcal a day, within your goal on ${week.onTarget} of ${week.days} days logged.` : 'Log your food to see your 7-day average.'}</p>
         {goals.isStalled && <p className="note">Weight has not moved in 2 weeks, so your target was lowered a little. Check you are logging oil, drinks and snacks.</p>}
@@ -79,6 +83,7 @@ export default function Today({ data, update, goals }) {
             <input type="checkbox" checked={!!done[h]} onChange={() => toggle(h)} /> {h}
           </label>
         ))}
+        {milestone && <p className="note">🎉 {milestone} kg down since you started. Keep going.</p>}
         <p>{done.workout ? '✅ Workout done today' : '💪 Workout not done yet. Open the Move tab.'}</p>
         <p className="hint">3 or more ticks keeps your streak.</p>
       </section>
@@ -89,6 +94,14 @@ export default function Today({ data, update, goals }) {
         <div className="row">
           <button onClick={() => update((d) => ({ water: { ...d.water, [date]: (d.water[date] || 0) + 1 } }))}>+ Glass</button>
           <button className="plain" disabled={!glasses} onClick={() => update((d) => ({ water: { ...d.water, [date]: Math.max(0, (d.water[date] || 0) - 1) } }))}>Undo</button>
+        </div>
+      </section>
+
+      <section>
+        <h2>Walking <small>{walked} min today</small></h2>
+        <div className="row">
+          {[10, 20, 30].map((m) => <button key={m} onClick={() => update((d) => ({ walk: { ...d.walk, [date]: (d.walk[date] || 0) + m } }))}>+{m} min</button>)}
+          <button className="plain" disabled={!walked} onClick={() => update((d) => ({ walk: { ...d.walk, [date]: 0 } }))}>Reset</button>
         </div>
       </section>
 

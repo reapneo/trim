@@ -71,7 +71,7 @@ function Camera({ onCode }) {
   const tune = (constraint) => track.applyConstraints({ advanced: [constraint] }).catch(() => {})
   useEffect(() => {
     let controls, closed
-    watch(video.current, (code) => { if (!closed) { closed = true; onCode(code) } })
+    watch(video.current, (code) => { if (!closed) { closed = true; navigator.vibrate?.(100); onCode(code) } })
       .then((c) => {
         controls = c
         if (closed) return c.stop()

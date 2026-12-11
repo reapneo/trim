@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { routine } from './data.js'
 import Snore from './Snore.jsx'
 import { today, week, workout } from './calc.js'
+import { connectHeart, heartSupported } from './heart.js'
 
 const Anim = ({ ex }) => <img className="anim" src={`anim/${ex.id}.webp`} alt={`Animated demonstration of ${ex.name}`} width="480" height="480" />
 
@@ -19,7 +20,7 @@ const beep = (hz, ms) => {
 
 const tip = (ex, back) => (back && ex.backTip ? `${ex.tip} Bad back: ${ex.backTip}` : ex.tip)
 
-function Player({ plan, back, onExit, onFinish }) {
+function Player({ plan, back, onExit, onFinish, hr }) {
   const steps = []
   for (let r = 1; r <= plan.rounds; r++)
     for (const ex of routine(back)) steps.push({ ex, r, rest: true, secs: plan.rest }, { ex, r, rest: false, secs: plan.work })
@@ -54,6 +55,7 @@ function Player({ plan, back, onExit, onFinish }) {
       <h2>{step.rest ? `Get ready: ${step.ex.name}` : step.ex.name}</h2>
       <p>Round {step.r} of {plan.rounds}</p>
       <Anim ex={step.ex} />
+      {hr > 0 && <p>❤️ <b>{hr}</b> bpm</p>}
       <p className={step.rest ? 'timer rest' : 'timer'} role="timer">{left}</p>
       <p><b>Working:</b> {step.ex.muscles}</p>
       <p>{tip(step.ex, back)}</p>
@@ -68,6 +70,9 @@ function Player({ plan, back, onExit, onFinish }) {
 
 export default function Move({ data, update }) {
   const [playing, setPlaying] = useState(false)
+  const [hr, setHr] = useState(0)
+  const [hrOn, setHrOn] = useState(false)
+  const pair = () => connectHeart(setHr).then(() => setHrOn(true)).catch((e) => e.name !== 'NotFoundError' && alert('Could not connect. On the watch turn on Broadcast Heart Rate, then try again.'))
   const back = !!data.profile.backCare
   const w = week(data.start)
   const plan = workout(w)
@@ -80,7 +85,7 @@ export default function Move({ data, update }) {
     alert('Workout done. Well done!')
   }
 
-  if (playing) return <Player plan={plan} back={back} onExit={() => setPlaying(false)} onFinish={finish} />
+  if (playing) return <Player hr={hr} plan={plan} back={back} onExit={() => setPlaying(false)} onFinish={finish} />
 
   return (
     <>
@@ -91,6 +96,8 @@ export default function Move({ data, update }) {
         I have back problems (gentler moves)
       </label>
       {back && <p className="note">Jumping, mountain climbers and crunches are swapped for marching and bird dog. Move slowly and stop if pain increases. See a doctor first after an injury or surgery, and urgently for numbness, leg weakness, or loss of bladder or bowel control.</p>}
+      <p className="hint">Workouts finished so far: {done.length}</p>
+      {heartSupported() && (hrOn ? <p className="hint">❤️ Heart rate connected{hr ? `: ${hr} bpm` : ''}. It shows during the workout.</p> : <button className="plain" onClick={pair}>⌚ Show my heart rate (Garmin: turn on Broadcast Heart Rate)</button>)}
       <button onClick={() => setPlaying(true)}>▶ Start workout</button>
       <p className="note">No exercise burns fat from one spot. Belly and FUPA shrink as your total body fat drops (food does most of that); these moves tone the muscle underneath. Stop for pain, dizziness or chest pain. Pregnant, recently gave birth or have a belly muscle gap: ask a doctor or physio first.</p>
       <p className="hint">The orange glow shows the muscles each move works.</p>

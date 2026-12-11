@@ -3,6 +3,7 @@ import { GROUPS, mealPlan, hits, replacement, label } from './avoid.js'
 import { FOODS } from './data.js'
 import { today, nutrition, portion, week } from './calc.js'
 import { EMPTY, isBackup } from './store.js'
+import { parseGarmin } from './garmin.js'
 import { addLog } from './Today.jsx'
 import { share } from './Shop.jsx'
 
@@ -110,6 +111,25 @@ export default function Plan({ data, update, goals }) {
     a.download = `trim-backup-${today()}.json`
     a.click()
     URL.revokeObjectURL(a.href)
+    update(() => ({ lastBackup: today() }))
+  }
+
+  const exportFood = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob(['date,food,kcal,protein_g\n' + data.log.map((e) => `${e.date},"${e.name.replace(/"/g, '')}",${e.kcal},${e.p}`).join('\n')], { type: 'text/csv' }))
+    a.download = `trim-food-${today()}.csv`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  const importGarmin = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    const days = parseGarmin(await file.text())
+    if (!days || !Object.keys(days).length) return alert('No activities with calories found. Use the CSV from Garmin Connect, Activities, Export CSV.')
+    update((d) => ({ burn: { ...d.burn, ...days } }))
+    alert(`Imported ${Object.keys(days).length} days of activity.`)
   }
 
   const importData = async (e) => {
@@ -165,7 +185,11 @@ export default function Plan({ data, update, goals }) {
       <section>
         <h2>Settings</h2>
         {editing ? <ProfileForm data={data} update={update} onSaved={() => setEditing(false)} /> : <button onClick={() => setEditing(true)}>Edit my details</button>}
+        {(!data.lastBackup || Date.parse(today()) - Date.parse(data.lastBackup) > 30 * 864e5) && <p className="note">Your data lives only on this phone. Save a backup now and then.</p>}
         <button onClick={exportData}>Save a backup</button>
+        <button onClick={exportFood}>Download my food log (CSV)</button>
+        <label>Garmin watch: import activities<input type="file" accept=".csv,text/csv" onChange={importGarmin} /></label>
+        <p className="hint">On connect.garmin.com open Activities, scroll to load them, then Export CSV. Your watch syncs to Garmin Connect first.</p>
         <label>Restore a backup<input type="file" accept="application/json,.json" onChange={importData} /></label>
         <p className="hint">Install: on iPhone open in Safari, Share, “Add to Home Screen”. On Android open in Chrome, menu, “Install app”.</p>
       </section>
