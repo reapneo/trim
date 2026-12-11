@@ -1,6 +1,6 @@
 // The South African product list shipped with the app (see scripts/sa-products.mjs), so scanning works with no signal.
 // Rows are [name, kcal, protein, serving, pack, tags].
-const product = (row) => row && { name: row[0], kcal: row[1], p: row[2], serving: row[3], pack: row[4], tags: row[5] }
+const product = (row) => row && { source: 'the built-in South African list', name: row[0], kcal: row[1], p: row[2], serving: row[3], pack: row[4], tags: row[5] }
 
 export const find = (list, code) => product(list[code] || list[code.padStart(13, '0')])
 

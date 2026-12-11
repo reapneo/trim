@@ -3,7 +3,7 @@ import { BrowserMultiFormatReader } from '@zxing/browser'
 import { DecodeHintType, BarcodeFormat } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
-import { lookup, search, cacheKey, inStore } from './lookup.js'
+import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
 import { saProducts, find as findSaved, searchList } from './offline.js'
 import { swap } from './swap.js'
 import { guessFood } from './pantry.js'
@@ -127,7 +127,7 @@ function NameSearch({ onPick }) {
   )
 }
 
-function Product({ code, found, data, update, onDone, offline }) {
+function Product({ code, found, data, update, onDone, onForget, offline }) {
   const [name, setName] = useState(found?.name || '')
   const [kcal, setKcal] = useState(found?.kcal ?? '')
   const [p, setP] = useState(found?.p ?? '')
@@ -171,7 +171,8 @@ function Product({ code, found, data, update, onDone, offline }) {
   return (
     <section>
       <h2>{found ? found.name : 'New product'}</h2>
-      <p className="hint">Barcode {code}</p>
+      <p className="hint">Barcode {code}{found ? ` · from ${found.source || 'your saved products'}` : ''}</p>
+      {found && !found.source && <button className="plain" onClick={() => onForget(code)}>Not right? Forget my saved version</button>}
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
       {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}
       {!found && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
@@ -223,10 +224,11 @@ export default function Scan({ data, update }) {
   const [item, setItem] = useState(null)
   const [status, setStatus] = useState('')
 
-  const find = async (code) => {
+  const find = async (code, skipSaved) => {
     setCamera(false)
     setItem(null)
-    const saved = data.products[cacheKey(code)]
+    if (!validBarcode(code)) return setStatus('That number is not a valid barcode, so a digit is probably wrong. Check it against the one printed under the bars.')
+    const saved = !skipSaved && data.products[cacheKey(code)]
     if (saved) return setItem({ code, found: saved })
     setStatus('Looking it up…')
     const listed = !inStore(code) && findSaved(await saProducts(), code)
@@ -239,6 +241,11 @@ export default function Scan({ data, update }) {
     setStatus('')
   }
 
+  const forget = (code) => {
+    update((d) => ({ products: Object.fromEntries(Object.entries(d.products).filter(([k]) => k !== cacheKey(code))) }))
+    find(code, true)
+  }
+
   const done = (message) => { setItem(null); setStatus(message) }
 
   return (
@@ -246,7 +253,7 @@ export default function Scan({ data, update }) {
       <h1>Scan food</h1>
       {status && <p className="note" role="status">{status}</p>}
       {item ? (
-        <Product key={item.code} {...item} data={data} update={update} onDone={done} />
+        <Product key={item.code} {...item} data={data} update={update} onDone={done} onForget={forget} />
       ) : (
         <section>
           {camera ? <Camera onCode={find} /> : null}

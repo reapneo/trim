@@ -1,11 +1,17 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseProduct, parseUsda, cacheKey } from './lookup.js'
+import { parseProduct, parseUsda, cacheKey, validBarcode } from './lookup.js'
 
 test('weighed items are remembered whatever the price', () => {
   assert.equal(cacheKey('2012345004990'), cacheKey('2012345012997'))
   assert.equal(cacheKey('6001205051778'), '6001205051778')
   assert.equal(cacheKey('20123451'), '20123451') // short shop codes are whole product numbers
+})
+
+test('rejects mistyped barcodes', () => {
+  assert.ok(validBarcode('6007414004383') && validBarcode('3017620422003') && validBarcode('012345678905'))
+  assert.ok(!validBarcode('6007414004384') && !validBarcode('3017620422030') && !validBarcode('12'))
+  assert.ok(validBarcode('2012345004990')) // in-store labels are not checked
 })
 
 test('keeps products that lack kcal', () => {

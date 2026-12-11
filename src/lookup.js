@@ -33,6 +33,17 @@ export function parseUsda(json, code) {
   }
 }
 
+// GS1 check digit: a mistyped digit or a misread bar fails it, so the wrong product is never shown.
+// shortcut: only 12 and 13 digit codes are checked; 8 digit EAN-8 and UPC-E use other rules.
+export function validBarcode(code) {
+  if (!/^\d{6,14}$/.test(code)) return false
+  if (code.length < 12 || code.length > 13 || /^2/.test(code)) return true // in-store labels (2...) follow the shop's own rules
+  const digits = [...code].map(Number)
+  const check = digits.pop()
+  const sum = digits.reverse().reduce((t, n, i) => t + n * (i % 2 ? 1 : 3), 0)
+  return (10 - (sum % 10)) % 10 === check
+}
+
 // In-store labels (deli, meat, loose veg): EAN-13 starting with 2, where the later digits are the price or weight.
 export const inStore = (code) => /^2\d{12}$/.test(code)
 // shortcut: assumes the item number is in the first 7 digits; shops differ, so some may need saving twice
@@ -59,10 +70,10 @@ export async function lookup(code) {
   if (inStore(code)) return null // the same number means different things in different shops
   const c = encodeURIComponent(code)
   const off = parseProduct(await get(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,product_name_en,generic_name,brands,nutriments,serving_quantity,categories_tags,product_quantity`))
-  if (off && off.kcal !== '') return off
+  if (off && off.kcal !== '') return { ...off, source: 'Open Food Facts' }
   // shortcut: shared DEMO_KEY, about 10 lookups an hour; get a free api.data.gov key if that runs out
   const usda = await get(`https://api.nal.usda.gov/fdc/v1/foods/search?query=${c}&dataType=Branded&pageSize=5&api_key=DEMO_KEY`)
     .then((j) => parseUsda(j, code))
     .catch(() => null)
-  return usda || off
+  return usda ? { ...usda, source: 'USDA FoodData Central' } : off && { ...off, source: 'Open Food Facts' }
 }
