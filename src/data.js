@@ -8,6 +8,7 @@ export const FOODS = {
   beans: { name: 'Dried beans', kcal: 333, p: 23, aisle: 'Protein' },
   yoghurt: { name: 'Plain low-fat yoghurt', kcal: 63, p: 5.3, aisle: 'Dairy' },
   milk: { name: 'Low-fat milk', kcal: 47, p: 3.4, aisle: 'Dairy' },
+  fullmilk: { name: 'Full cream milk', kcal: 61, p: 3.2, aisle: 'Dairy' },
   oats: { name: 'Oats', kcal: 379, p: 13, aisle: 'Staples' },
   rice: { name: 'Brown rice', kcal: 362, p: 7.5, aisle: 'Staples' },
   bread: { name: 'Brown bread', kcal: 250, p: 10, aisle: 'Staples' },

@@ -11,6 +11,9 @@ test('recognises scanned products', () => {
   assert.equal(guessFood('Apple juice'), '')
   assert.equal(guessFood('Boiled sweets'), '')
   assert.equal(guessFood('Tomato sauce'), '')
+  assert.equal(guessFood('Full Cream Milk · Fair Cape'), 'fullmilk')
+  assert.equal(guessFood('Long Life UHT Low Fat Milk'), 'milk')
+  assert.deepEqual(cook([{ id: 1, food: 'fullmilk', grams: 500 }], { milk: 200 }), [{ id: 1, food: 'fullmilk', grams: 300 }])
 })
 
 test('cooking uses up stock', () => {

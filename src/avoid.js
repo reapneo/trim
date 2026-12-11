@@ -23,7 +23,7 @@ export const hits = (text, avoid = []) => avoid.filter((a) => pattern(a).test(te
 
 export const allowed = (items, avoid = []) => Object.keys(items).every((id) => !hits(FOODS[id].name, avoid).length)
 
-export const label = (food) => (food === 'pb' ? 'peanut butter' : food === 'frozen' ? 'frozen veg' : food)
+export const label = (food) => ({ pb: 'peanut butter', frozen: 'frozen veg', fullmilk: 'full cream milk' })[food] ?? food
 
 // What a recipe's "I don't eat" picker offers: each ingredient, then any whole group they fall in.
 export const choices = (items) => [
@@ -41,6 +41,7 @@ const SUBS = {
   beans: ['lentils', 'chicken', 'tuna', 'eggs'],
   yoghurt: ['milk', 'eggs', 'bananas', 'apples'],
   milk: ['yoghurt'],
+  fullmilk: ['milk', 'yoghurt'],
   oats: ['bananas', 'potatoes', 'rice'],
   rice: ['potatoes', 'lentils'],
   bread: ['potatoes', 'rice', 'bananas'],

@@ -11,6 +11,7 @@ const MATCH = [
   ['lentils', /lentil/],
   ['beans', /\bbeans?\b/],
   ['yoghurt', /yogh?urt|\bamasi\b/],
+  ['fullmilk', /(full.?cream|whole).*\bmilk\b|\bmilk\b.*(full.?cream|whole)/],
   ['milk', /\bmilk\b/],
   ['oats', /\boats?\b|oatmeal/],
   ['rice', /\brice\b/],
@@ -29,10 +30,13 @@ const MATCH = [
 
 export const guessFood = (name) => MATCH.find(([, re]) => re.test(name.toLowerCase()))?.[0] ?? ''
 
+// recipes ask for low-fat milk, but full cream in the kitchen does the job
+const use = (food) => (food === 'fullmilk' ? 'milk' : food)
+
 // Ingredients (per serving) that the kitchen cannot cover.
 export const missing = (pantry, items, servings = 1) =>
   Object.keys(items).filter((food) => {
-    const have = pantry.filter((i) => i.food === food)
+    const have = pantry.filter((i) => use(i.food) === food)
     return !have.some((i) => i.grams == null) && have.reduce((t, i) => t + i.grams, 0) < items[food] * servings
   })
 
@@ -40,9 +44,10 @@ export const missing = (pantry, items, servings = 1) =>
 export function cook(pantry, items, servings = 1) {
   const need = Object.fromEntries(Object.entries(items).map(([food, g]) => [food, g * servings]))
   return pantry.flatMap((i) => {
-    if (i.grams == null || !(need[i.food] > 0)) return [i]
-    const used = Math.min(i.grams, need[i.food])
-    need[i.food] -= used
+    const food = use(i.food)
+    if (i.grams == null || !(need[food] > 0)) return [i]
+    const used = Math.min(i.grams, need[food])
+    need[food] -= used
     return i.grams - used >= 1 ? [{ ...i, grams: Math.round(i.grams - used) }] : []
   })
 }
