@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { hits, allowed, mealPlan } from './avoid.js'
+import { hits, allowed, mealPlan, adapt, replacement } from './avoid.js'
 import { shoppingList } from './calc.js'
 
 test('matches groups and typed words', () => {
@@ -10,6 +10,15 @@ test('matches groups and typed words', () => {
   assert.deepEqual(hits('Pineapple', ['apples']), [])
   assert.deepEqual(hits('Apples', ['apples']), ['apples'])
   assert.deepEqual(hits('Rice (brown)', ['(']), [])
+})
+
+test('swaps in a replacement', () => {
+  assert.equal(replacement('tuna', ['Fish']), 'chicken')
+  assert.equal(replacement('milk', ['Dairy']), null)
+  const a = adapt({ tuna: 120, potatoes: 200 }, ['Fish'])
+  assert.deepEqual(Object.keys(a.items), ['chicken', 'potatoes'])
+  assert.deepEqual(a.swaps, [['tuna', 'chicken']])
+  assert.ok(allowed(adapt({ milk: 200, oats: 50 }, ['Dairy', 'Gluten']).items, ['Dairy', 'Gluten']))
 })
 
 test('plan and shopping list leave excluded foods out', () => {

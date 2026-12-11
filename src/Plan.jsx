@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { GROUPS, mealPlan } from './avoid.js'
+import { GROUPS, mealPlan, hits, replacement, label } from './avoid.js'
+import { FOODS } from './data.js'
 import { today, nutrition, portion, week } from './calc.js'
 import { EMPTY, isBackup } from './store.js'
 import { addLog } from './Today.jsx'
@@ -78,6 +79,10 @@ function Avoid({ data, update }) {
           <button className="plain" aria-label={`Remove ${a}`} onClick={() => toggle(a)}>✕</button>
         </div>
       ))}
+      {Object.entries(FOODS).filter(([, f]) => hits(f.name, data.avoid).length).map(([id, f]) => {
+        const to = replacement(id, data.avoid)
+        return <p key={id}><s>{f.name}</s> → <b>{to ? FOODS[to].name : id === 'milk' ? 'water' : 'leave it out'}</b></p>
+      })}
       <form className="row" onSubmit={add}>
         <input aria-label="Another food I don’t eat" placeholder="Another food, e.g. spinach" maxLength="40" value={word} onChange={(e) => setWord(e.target.value)} />
         <button>Add</button>

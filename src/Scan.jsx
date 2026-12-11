@@ -7,7 +7,7 @@ import { lookup } from './lookup.js'
 import { swap } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
-import { hits } from './avoid.js'
+import { hits, replacement } from './avoid.js'
 
 const newReader = () => new BrowserMultiFormatReader(new Map([[DecodeHintType.TRY_HARDER, true]]))
 // the default camera stream is only 640x480, too coarse for small barcodes
@@ -79,12 +79,13 @@ function Product({ code, found, data, update, onDone, offline }) {
   const suggestion = swap({ name, tags: found?.tags, kcal, p })
   const better = suggestion && !hits(suggestion.name, data.avoid).length ? suggestion : null
   const excluded = hits(`${name} ${found?.tags || ''}`, data.avoid)
+  const instead = excluded.length ? replacement(guessFood(name), data.avoid) : null
   const listed = better && data.extra.some((i) => i.name === better.name)
   return (
     <section>
       <h2>{found ? found.name : 'New product'}</h2>
       <p className="hint">Barcode {code}</p>
-      {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b><br />This is a name match, not an allergy check. Read the label.</p>}
+      {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
       {!found && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
       {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Copy it from the label once and the app remembers it.</p>}
       {(!found || found.kcal === '') && (
