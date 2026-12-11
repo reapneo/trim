@@ -70,6 +70,12 @@ function Camera({ onCode }) {
   // zooming lets the item stay further away: sharper focus and less bend on round tins and bottles
   const tune = (constraint) => track.applyConstraints({ advanced: [constraint] }).catch(() => {})
   useEffect(() => {
+    let lock
+    navigator.wakeLock?.request('screen').then((l) => (lock = l)).catch(() => {})
+    return () => lock?.release()
+  }, [])
+
+  useEffect(() => {
     let controls, closed
     watch(video.current, (code) => { if (!closed) { closed = true; navigator.vibrate?.(100); onCode(code) } })
       .then((c) => {
@@ -119,7 +125,7 @@ function NameSearch({ onPick }) {
       {results && !busy && !results.length && <p className="hint">No match. Try fewer words.</p>}
       {results?.map((r) => (
         <div key={r.code} className="item">
-          <span>{r.name}<small>{Math.round(r.kcal)} kcal · {r.p} g protein per 100 g</small></span>
+          <span>{{ healthy: '✅ ', okay: '➖ ', unhealthy: '⚠️ ' }[rate(r)]}{r.name}<small>{Math.round(r.kcal)} kcal · {r.p} g protein per 100 g</small></span>
           <button type="button" onClick={() => { onPick(r); setResults(null) }}>Use</button>
         </div>
       ))}
@@ -165,6 +171,7 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
   const canEat = name && kcal !== '' && grams > 0
   const [sa, setSa] = useState({})
   useEffect(() => { saProducts().then(setSa) }, [])
+  const lastPaid = data.bought.find((b) => b.code === code && b.price > 0)
   const rating = rate({ name, tags: found?.tags, kcal, p })
   const brand = healthier(sa, { code, tags: found?.tags, kcal, p }, (n) => hits(n, data.avoid).length > 0)
   const suggestion = swap({ name, tags: found?.tags, kcal, p })
@@ -176,6 +183,8 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
     <section>
       <h2>{found ? found.name : 'New product'}</h2>
       <p className="hint">Barcode {code}{found ? ` · from ${found.source || 'your saved products'}` : ''}</p>
+      {kcal !== '' && <p className="hint">{Math.round((kcal * grams) / 100)} kcal in {grams} g{Number(pack) > 0 && <> · {Math.round((kcal * pack) / 100)} kcal in the whole pack</>}</p>}
+      {lastPaid && <p className="hint">Last paid {lastPaid.price.toFixed(2)} on {lastPaid.date}</p>}
       {rating && <p className={`tag ${rating}`}>{{ healthy: '✅ Healthy choice', okay: '➖ Okay in moderation', unhealthy: '⚠️ Unhealthy for weight loss' }[rating]}</p>}
       {found && !found.source && <button className="plain" onClick={() => onForget(code)}>Not right? Forget my saved version</button>}
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
@@ -282,7 +291,7 @@ export default function Scan({ data, update }) {
             <input aria-label="Barcode number" inputMode="numeric" pattern="\d{6,14}" required placeholder="Or type the barcode" value={manual} onChange={(e) => setManual(e.target.value.trim())} />
             <button>Look up</button>
           </form>
-          {data.recent.length > 0 && <p className="hint">Recent: {data.recent.map((c) => <button key={c} type="button" className="plain" onClick={() => find(c)}>{(data.products[cacheKey(c)]?.name || c).slice(0, 18)}</button>)}</p>}
+          {data.recent.length > 0 && <p className="hint">Recent: <button type="button" className="plain" onClick={() => update(() => ({ recent: [] }))}>Clear</button>{data.recent.map((c) => <button key={c} type="button" className="plain" onClick={() => find(c)}>{(data.products[cacheKey(c)]?.name || c).slice(0, 18)}</button>)}</p>}
           <p className="hint">South African products work with no signal. Data from Open Food Facts (ODbL) and USDA FoodData Central. Fresh veg and loose items: add them on the Today tab.</p>
         </section>
       )}

@@ -75,3 +75,10 @@ test('meal, trend, protein and tip helpers', () => {
   assert.ok(proteinFix(50)[0].startsWith('200 g'))
   assert.ok(tipOf('2026-01-01').length > 10)
 })
+
+import { bestStreak } from './calc.js'
+
+test('best streak', () => {
+  assert.equal(bestStreak({}), 0)
+  assert.equal(bestStreak({ '2026-01-01': 1, '2026-01-02': 1, '2026-01-04': 1, '2026-01-05': 1, '2026-01-06': 1 }), 3)
+})

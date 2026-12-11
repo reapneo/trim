@@ -36,7 +36,7 @@ export default function Shop({ data, update, goals }) {
             <label key={i.id} className={data.ticked[i.id] ? 'check done' : 'check'}>
               <input type="checkbox" checked={!!data.ticked[i.id]} onChange={() => update((d) => ({ ticked: { ...d.ticked, [i.id]: !d.ticked[i.id] } }))} />
               <span>{i.name}</span>
-              <small>{i.amount}</small>
+              {a === 'My extras' ? <input className="mini" style={{ width: 80 }} aria-label={`Amount of ${i.name}`} placeholder="amount" value={i.amount} onChange={(e) => update((d) => ({ extra: d.extra.map((x) => (x.id === i.id ? { ...x, amount: e.target.value } : x)) }))} /> : <small>{i.amount}</small>}
               {a === 'My extras' && <button className="plain" aria-label={`Remove ${i.name}`} onClick={(e) => { e.preventDefault(); update((d) => ({ extra: d.extra.filter((x) => x.id !== i.id) })) }}>✕</button>}
             </label>
           ))}
@@ -54,6 +54,7 @@ export default function Shop({ data, update, goals }) {
       <section>
         <h2>Scanned purchases</h2>
         <p>Spent this week: <b>{spent.toFixed(2)}</b>{data.budget !== '' && (spent > data.budget ? <> · <b>{(spent - data.budget).toFixed(2)} over budget</b></> : <> · {(data.budget - spent).toFixed(2)} left</>)}</p>
+        {data.budget > 0 && <progress className="over" value={Math.min(spent, data.budget)} max={data.budget} />}
         <label>Weekly budget<input type="number" inputMode="decimal" min="0" step="1" placeholder="optional" value={data.budget} onChange={(e) => update(() => ({ budget: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
         {data.bought.slice(0, 50).map((b) => (
           <div key={b.id} className="item">

@@ -112,3 +112,14 @@ export function proteinFix(need) {
 
 const TIPS = ['Drink a glass of water before each meal. It helps you eat less.', 'Protein at every meal keeps hunger down and protects muscle.', 'Sleep under 7 hours makes hunger hormones rise. Protect your sleep.', 'Weigh at the same time, once or twice a week. Ignore day-to-day swings.', 'Cooking oil is 9 kcal a gram. Measure it, do not pour it.', 'Liquid calories are easy to forget. Log every drink.', 'A 10 minute walk after a meal helps your blood sugar.', 'Plan tomorrow\u2019s meals tonight. Planned days go better.', 'Eat slowly. It takes about 20 minutes to feel full.', 'One bad meal changes nothing. Just log the next one.', 'Keep the foods you trigger on out of the house.', 'Strength moves keep muscle while you lose fat.']
 export const tipOf = (date = today()) => TIPS[Math.floor(Date.parse(date) / DAY) % TIPS.length]
+
+// Longest run of consecutive days in a { 'YYYY-MM-DD': 1 } map.
+export function bestStreak(days) {
+  let best = 0, run = 0, prev = null
+  for (const d of Object.keys(days).sort()) {
+    run = prev && Date.parse(d) - Date.parse(prev) === DAY ? run + 1 : 1
+    best = Math.max(best, run)
+    prev = d
+  }
+  return best
+}

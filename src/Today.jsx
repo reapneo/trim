@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
-import { today, nutrition, streak, weekStats, recents, mealOf, MEALS, weeklyRate, proteinFix, tipOf } from './calc.js'
+import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, weeklyRate, proteinFix, tipOf } from './calc.js'
 
 export const addLog = (update, name, kcal, p, meal = mealOf()) =>
   update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), meal, name, kcal: Math.round(kcal), p: Math.round(p) }] }))
@@ -35,11 +35,14 @@ export default function Today({ data, update, goals }) {
   const [kg, setKg] = useState('')
   const [cm, setCm] = useState('')
   const [quick, setQuick] = useState('')
+  const [quickP, setQuickP] = useState('')
+  const [meal, setMeal] = useState(mealOf())
   const date = today()
   const entries = data.log.filter((e) => e.date === date)
   const eaten = entries.reduce((t, e) => ({ kcal: t.kcal + e.kcal, p: t.p + e.p }), { kcal: 0, p: 0 })
   const done = data.habits[date] || {}
   const n = streak(data.days)
+  const best = bestStreak(data.days)
   const lastWeigh = data.weights.at(-1)
   const lost = data.weights.length > 1 ? data.weights[0].kg - lastWeigh.kg : 0
   const burned = data.burn[date] || 0
@@ -70,11 +73,12 @@ export default function Today({ data, update, goals }) {
   const addFood = (e) => {
     e.preventDefault()
     const v = nutrition({ [food]: Number(grams) })
-    addLog(update, `${FOODS[food].name}, ${grams} g`, v.kcal, v.p)
+    addLog(update, `${FOODS[food].name}, ${grams} g`, v.kcal, v.p, meal)
   }
 
   const weigh = (e) => {
     e.preventDefault()
+    if (lastWeigh && Math.abs(Number(kg) - lastWeigh.kg) > 3 && !confirm(`That is ${Math.abs(Number(kg) - lastWeigh.kg).toFixed(1)} kg different from your last weigh-in. Save it anyway?`)) return
     update((d) => ({ weights: [...d.weights.filter((w) => w.date !== date), { date, kg: Number(kg) }] }))
     setKg('')
   }
@@ -96,7 +100,7 @@ export default function Today({ data, update, goals }) {
       </section>
 
       <section>
-        <h2>Daily habits {n > 0 && <small>🔥 {n} day streak</small>}</h2>
+        <h2>Daily habits {n > 0 && <small>🔥 {n} day streak{best > n && ` · best ${best}`}</small>}</h2>
         {HABITS.map((h) => (
           <label key={h} className="check">
             <input type="checkbox" checked={!!done[h]} onChange={() => toggle(h)} /> {h}
@@ -126,6 +130,7 @@ export default function Today({ data, update, goals }) {
 
       <section>
         <h2>Food</h2>
+        <label>Meal<select value={meal} onChange={(e) => setMeal(e.target.value)}>{MEALS.map((m) => <option key={m}>{m}</option>)}</select></label>
         <form onSubmit={addFood} className="row">
           <select aria-label="Food" value={food} onChange={(e) => setFood(e.target.value)}>
             {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
@@ -133,8 +138,9 @@ export default function Today({ data, update, goals }) {
           <input aria-label="Grams" type="number" inputMode="numeric" min="1" max="3000" required value={grams} onChange={(e) => setGrams(e.target.value)} />
           <button>Add</button>
         </form>
-        <form className="row" onSubmit={(e) => { e.preventDefault(); addLog(update, 'Quick add', Number(quick), 0); setQuick('') }}>
-          <input aria-label="Calories to add" type="number" inputMode="numeric" min="1" max="5000" required placeholder="Just calories, e.g. 250" value={quick} onChange={(e) => setQuick(e.target.value)} />
+        <form className="row" onSubmit={(e) => { e.preventDefault(); addLog(update, 'Quick add', Number(quick), Number(quickP) || 0, meal); setQuick(''); setQuickP('') }}>
+          <input aria-label="Calories to add" type="number" inputMode="numeric" min="1" max="5000" required placeholder="kcal, e.g. 250" value={quick} onChange={(e) => setQuick(e.target.value)} />
+          <input aria-label="Protein to add in grams" type="number" inputMode="numeric" min="0" max="300" placeholder="protein g" value={quickP} onChange={(e) => setQuickP(e.target.value)} />
           <button>Quick add</button>
         </form>
         {!entries.length && yEntries.length > 0 && <button onClick={() => yEntries.forEach((e) => addLog(update, e.name, e.kcal, e.p, e.meal))}>Copy yesterday’s food</button>}
@@ -148,6 +154,10 @@ export default function Today({ data, update, goals }) {
               {rows.map((e) => (
                 <div key={e.id} className="item">
                   <span>{e.name}<small>{e.kcal} kcal · {e.p} g protein</small></span>
+                  <select className="mini" aria-label={`Meal for ${e.name}`} value={e.meal || ''} onChange={(ev) => update((d) => ({ log: d.log.map((x) => (x.id === e.id ? { ...x, meal: ev.target.value } : x)) }))}>
+                    {!e.meal && <option value="">Earlier</option>}
+                    {MEALS.map((m) => <option key={m}>{m}</option>)}
+                  </select>
                   <button className="plain" aria-label={`Halve ${e.name}`} onClick={() => update((d) => ({ log: d.log.map((x) => (x.id === e.id ? { ...x, kcal: Math.round(x.kcal / 2), p: Math.round(x.p / 2) } : x)) }))}>½</button>
                   <button className="plain" aria-label={`Double ${e.name}`} onClick={() => update((d) => ({ log: d.log.map((x) => (x.id === e.id ? { ...x, kcal: x.kcal * 2, p: x.p * 2 } : x)) }))}>×2</button>
                   <button className="plain" aria-label={`Remove ${e.name}`} onClick={() => update((d) => ({ log: d.log.filter((x) => x.id !== e.id) }))}>✕</button>
@@ -174,6 +184,10 @@ export default function Today({ data, update, goals }) {
             <button className="plain" aria-label={`Remove weigh-in ${w.date}`} onClick={() => update((d) => ({ weights: d.weights.filter((x) => x.date !== w.date) }))}>✕</button>
           </div>
         ))}
+      </section>
+      <section>
+        <h2>Note for today</h2>
+        <input aria-label="Note for today" placeholder="How did today go? Cravings, sleep, mood…" value={data.notes[date] || ''} onChange={(e) => update((d) => ({ notes: { ...d.notes, [date]: e.target.value } }))} />
       </section>
       <section>
         <h2>Waist</h2>

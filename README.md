@@ -17,3 +17,7 @@ General information, not medical advice.
 ## Offline product list
 
 `public/sa-products.json` is extracted from [Open Food Facts](https://openfoodfacts.org) and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Rebuild it with `scripts/sa-products.mjs`.
+
+## Features at a glance
+
+Food scanning (offline South African list, Open Food Facts, USDA) with healthy/unhealthy tags and healthier alternatives, meals log, water, walking, waist and weight tracking with trend, recipes from what is in your kitchen, don't-eat list with replacements, shopping list with budget, animated workouts with back-care mode, Garmin CSV import and live heart rate (Web Bluetooth), backup and CSV export. All data stays on the phone.

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { GROUPS, mealPlan, hits, replacement, label } from './avoid.js'
 import { FOODS } from './data.js'
 import { today, nutrition, portion, week, weekStats, weeklyRate } from './calc.js'
@@ -94,6 +94,12 @@ function Avoid({ data, update }) {
 
 export default function Plan({ data, update, goals }) {
   const [editing, setEditing] = useState(false)
+  const [install, setInstall] = useState(null)
+  useEffect(() => {
+    const f = (e) => { e.preventDefault(); setInstall(e) }
+    addEventListener('beforeinstallprompt', f)
+    return () => removeEventListener('beforeinstallprompt', f)
+  }, [])
   const [day, setDay] = useState((new Date().getDay() + 6) % 7)
   const factor = portion(goals.kcal)
   const lost = data.weights[0].kg - goals.kg
@@ -149,7 +155,7 @@ export default function Plan({ data, update, goals }) {
       <section>
         <p><b>{goals.kcal}</b> kcal and <b>{goals.protein}</b> g protein a day.</p>
         {goals.losing
-          ? <p>About {goals.perWeek.toFixed(1)} kg a week, roughly {goals.weeks} weeks to {goals.safeGoal} kg. The first week often drops more (water).</p>
+          ? <p>About {goals.perWeek.toFixed(1)} kg a week, roughly {goals.weeks} weeks (about {new Date(Date.now() + goals.weeks * 7 * 864e5).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}) to {goals.safeGoal} kg, eating about {Math.round((goals.perWeek * 7700) / 7)} kcal a day less than you burn. The first week often drops more (water).</p>
           : <p>No calorie cut: you are at your goal, under 18, or pregnant/breastfeeding.</p>}
         <p className="hint">BMI {(goals.kg / (data.profile.height / 100) ** 2).toFixed(1)} (18.5 to 24.9 is the healthy range for most adults).</p>
         {goals.goalRaised && <p className="note">Your goal was below a healthy weight for your height, so {goals.safeGoal} kg is used.</p>}
@@ -205,9 +211,11 @@ export default function Plan({ data, update, goals }) {
         {(!data.lastBackup || Date.parse(today()) - Date.parse(data.lastBackup) > 30 * 864e5) && <p className="note">Your data lives only on this phone. Save a backup now and then.</p>}
         <button onClick={exportData}>Save a backup</button>
         <button onClick={exportFood}>Download my food log (CSV)</button>
+        {install && <button onClick={() => install.prompt()}>📲 Install the app</button>}
         <label>Garmin watch: import activities<input type="file" accept=".csv,text/csv" onChange={importGarmin} /></label>
         <p className="hint">On connect.garmin.com open Activities, scroll to load them, then Export CSV. Your watch syncs to Garmin Connect first.</p>
         <label>Restore a backup<input type="file" accept="application/json,.json" onChange={importData} /></label>
+        <button className="plain" onClick={() => confirm('Erase ALL your data on this phone? Save a backup first.') && confirm('Really erase everything? This cannot be undone.') && update(() => ({ ...EMPTY }))}>Erase everything on this phone</button>
         <p className="hint">Install: on iPhone open in Safari, Share, “Add to Home Screen”. On Android open in Chrome, menu, “Install app”.</p>
       </section>
     </>

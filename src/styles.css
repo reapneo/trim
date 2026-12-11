@@ -52,3 +52,7 @@ summary { min-height: 44px; display: flex; align-items: center; font-weight: 600
   .tag.unhealthy { background: #4a1f1b; color: #ffb4a9; }
 }
 h3 { font-size: 0.95rem; margin: 10px 0 0; }
+.mini { width: auto; margin: 0; padding: 6px; font-size: 14px; flex: none; }
+.cal { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.cal span { width: 18px; height: 18px; border-radius: 4px; background: #c9ccd6; }
+.cal span.on { background: var(--accent); }

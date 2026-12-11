@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 const KEY = 'trim'
 export const EMPTY = {
   profile: null, start: null, weights: [], log: [], days: {}, habits: {},
-  ticked: {}, extra: [], bought: [], products: {}, pantry: [], avoid: [], water: {}, waist: [], budget: '', burn: {}, walk: {}, lastBackup: null, recent: [],
+  ticked: {}, extra: [], bought: [], products: {}, pantry: [], avoid: [], water: {}, waist: [], budget: '', burn: {}, walk: {}, lastBackup: null, recent: [], notes: {}, favs: [], mute: false,
 }
 
 export const isBackup = (d) => d && Array.isArray(d.weights) && Array.isArray(d.log) && Array.isArray(d.bought)
@@ -18,9 +18,14 @@ function load() {
   }
 }
 
+let warned = false
 export function useStore() {
   const [data, setData] = useState(load)
-  useEffect(() => localStorage.setItem(KEY, JSON.stringify(data)), [data])
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(data)) } catch {
+      if (!warned) { warned = true; alert('Could not save. The phone storage may be full. Save a backup from the Plan tab.') }
+    }
+  }, [data])
   const update = (fn) => setData((d) => ({ ...d, ...fn(d) }))
   return [data, update]
 }

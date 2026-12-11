@@ -7,7 +7,7 @@ import { connectHeart, heartSupported } from './heart.js'
 const Anim = ({ ex }) => <img className="anim" src={`anim/${ex.id}.webp`} alt={`Animated demonstration of ${ex.name}`} width="480" height="480" />
 
 let audio
-const beep = (hz, ms) => {
+const beepNow = (hz, ms) => {
   try {
     audio ??= new AudioContext()
     const o = audio.createOscillator()
@@ -20,7 +20,8 @@ const beep = (hz, ms) => {
 
 const tip = (ex, back) => (back && ex.backTip ? `${ex.tip} Bad back: ${ex.backTip}` : ex.tip)
 
-function Player({ plan, back, onExit, onFinish, hr }) {
+function Player({ plan, back, onExit, onFinish, hr, mute }) {
+  const beep = (...a) => !mute && beepNow(...a)
   const steps = []
   for (let r = 1; r <= plan.rounds; r++)
     for (const ex of routine(back)) steps.push({ ex, r, rest: true, secs: plan.rest }, { ex, r, rest: false, secs: plan.work })
@@ -82,10 +83,10 @@ export default function Move({ data, update }) {
   const finish = () => {
     update((d) => ({ habits: { ...d.habits, [today()]: { ...d.habits[today()], workout: true } }, days: { ...d.days, [today()]: 1 } }))
     setPlaying(false)
-    alert('Workout done. Well done!')
+    alert('Workout done. Well done! Walk slowly for a minute and stretch.')
   }
 
-  if (playing) return <Player hr={hr} plan={plan} back={back} onExit={() => setPlaying(false)} onFinish={finish} />
+  if (playing) return <Player mute={data.mute} hr={hr} plan={plan} back={back} onExit={() => setPlaying(false)} onFinish={finish} />
 
   return (
     <>
@@ -96,7 +97,11 @@ export default function Move({ data, update }) {
         I have back problems (gentler moves)
       </label>
       {back && <p className="note">Jumping, mountain climbers and crunches are swapped for marching and bird dog. Move slowly and stop if pain increases. See a doctor first after an injury or surgery, and urgently for numbness, leg weakness, or loss of bladder or bowel control.</p>}
-      <p className="hint">Workouts finished so far: {done.length}</p>
+      <p className="hint">About {Math.round((routine(back).length * plan.rounds * (plan.work + plan.rest)) / 60)} minutes. Workouts finished so far: {done.length}</p>
+      <div className="cal" aria-label="Last 28 days">
+        {Array.from({ length: 28 }, (_, i) => new Date(Date.now() - (27 - i) * 864e5).toLocaleDateString('en-CA')).map((d) => <span key={d} title={d} className={data.habits[d]?.workout ? 'on' : ''} />)}
+      </div>
+      <label className="check"><input type="checkbox" checked={!!data.mute} onChange={() => update((d) => ({ mute: !d.mute }))} /> Mute workout beeps</label>
       {heartSupported() && (hrOn ? <p className="hint">❤️ Heart rate connected{hr ? `: ${hr} bpm` : ''}. It shows during the workout.</p> : <button className="plain" onClick={pair}>⌚ Show my heart rate (Garmin: turn on Broadcast Heart Rate)</button>)}
       <button onClick={() => setPlaying(true)}>▶ Start workout</button>
       <p className="note">No exercise burns fat from one spot. Belly and FUPA shrink as your total body fat drops (food does most of that); these moves tone the muscle underneath. Stop for pain, dizziness or chest pain. Pregnant, recently gave birth or have a belly muscle gap: ask a doctor or physio first.</p>
