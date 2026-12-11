@@ -13,7 +13,7 @@ export async function share(text) {
 
 export default function Shop({ data, update, goals }) {
   const [name, setName] = useState('')
-  const items = [...shoppingList(portion(goals.kcal)), ...data.extra]
+  const items = [...shoppingList(portion(goals.kcal), data.avoid), ...data.extra]
   const aisles = [...new Set(items.map((i) => i.aisle))]
   const monday = new Date()
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))

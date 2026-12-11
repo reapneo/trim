@@ -38,3 +38,4 @@ nav button { flex: 1; background: none; color: var(--muted); display: flex; flex
 nav button span { font-size: 1.3rem; }
 nav button[aria-current] { color: var(--accent); }
 summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; cursor: pointer; border-top: 1px solid var(--bg); }
+.note button { display: block; margin-top: 8px; }

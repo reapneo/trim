@@ -4,6 +4,7 @@ import { RECIPES } from './recipes.js'
 import { nutrition } from './calc.js'
 import { missing, cook } from './pantry.js'
 import { addLog } from './Today.jsx'
+import { allowed } from './avoid.js'
 
 const label = (food) => (food === 'pb' ? 'peanut butter' : food === 'frozen' ? 'frozen veg' : food)
 const amount = (food, g) => (g == null ? 'some' : food === 'eggs' ? `${Math.round((g / 55) * 10) / 10} eggs` : `${Math.round(g)} g`)
@@ -20,7 +21,7 @@ export default function Cook({ data, update }) {
     setGrams('')
   }
 
-  const recipes = RECIPES.map((r) => ({ ...r, need: missing(data.pantry, r.items, servings) })).sort((a, b) => a.need.length - b.need.length)
+  const recipes = RECIPES.filter((r) => allowed(r.items, data.avoid)).map((r) => ({ ...r, need: missing(data.pantry, r.items, servings) })).sort((a, b) => a.need.length - b.need.length)
 
   const cooked = (r) => {
     const v = nutrition(r.items)
@@ -59,7 +60,7 @@ export default function Cook({ data, update }) {
 
       <section>
         <h2>Weight loss recipes</h2>
-        <p className="hint">Recipes you can make now come first. Salt, spices, garlic and water are assumed.</p>
+        <p className="hint">Recipes you can make now come first. Salt, spices, garlic and water are assumed.{data.avoid.length > 0 && ' Recipes with foods you don’t eat are hidden.'}</p>
         <label>Servings to cook<select value={servings} onChange={(e) => setServings(+e.target.value)}>{[1, 2, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
         {recipes.map((r) => {
           const v = nutrition(r.items)

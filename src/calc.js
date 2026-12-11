@@ -1,4 +1,5 @@
 import { FOODS, PLAN } from './data.js'
+import { mealPlan } from './avoid.js'
 
 const DAY = 864e5
 export const today = () => new Date().toLocaleDateString('en-CA') // local YYYY-MM-DD
@@ -49,9 +50,9 @@ export function targets(profile, weights = []) {
 // Portion multiplier so the meal plan matches the calorie target.
 export const portion = (kcal) => Math.min(1.6, Math.max(0.8, kcal / planKcal))
 
-export const shoppingList = (factor) => {
+export const shoppingList = (factor, avoid) => {
   const grams = {}
-  for (const [, items] of PLAN.flat())
+  for (const [, items] of mealPlan(avoid).flat().filter(Boolean))
     for (const [id, g] of Object.entries(items)) grams[id] = (grams[id] || 0) + g * factor
   return Object.entries(grams).map(([id, g]) => {
     const f = FOODS[id]

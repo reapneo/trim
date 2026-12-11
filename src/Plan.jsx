@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PLAN } from './data.js'
+import { GROUPS, mealPlan } from './avoid.js'
 import { today, nutrition, portion, week } from './calc.js'
 import { EMPTY, isBackup } from './store.js'
 import { addLog } from './Today.jsx'
@@ -56,6 +56,36 @@ function Chart({ weights, goal }) {
   )
 }
 
+function Avoid({ data, update }) {
+  const [word, setWord] = useState('')
+  const toggle = (a) => update((d) => ({ avoid: d.avoid.includes(a) ? d.avoid.filter((x) => x !== a) : [...d.avoid, a] }))
+  const add = (e) => {
+    e.preventDefault()
+    const a = word.trim().toLowerCase()
+    if (a && !data.avoid.includes(a)) toggle(a)
+    setWord('')
+  }
+  return (
+    <section>
+      <h2>Foods I don’t eat</h2>
+      <p className="hint">Left out of your meals, shopping list and recipes, and flagged when you scan. For allergies, still read every label.</p>
+      {Object.keys(GROUPS).map((g) => (
+        <label key={g} className="check"><input type="checkbox" checked={data.avoid.includes(g)} onChange={() => toggle(g)} /> {g}</label>
+      ))}
+      {data.avoid.filter((a) => !Object.hasOwn(GROUPS, a)).map((a) => (
+        <div key={a} className="item">
+          <span>{a}</span>
+          <button className="plain" aria-label={`Remove ${a}`} onClick={() => toggle(a)}>✕</button>
+        </div>
+      ))}
+      <form className="row" onSubmit={add}>
+        <input aria-label="Another food I don’t eat" placeholder="Another food, e.g. spinach" maxLength="40" value={word} onChange={(e) => setWord(e.target.value)} />
+        <button>Add</button>
+      </form>
+    </section>
+  )
+}
+
 export default function Plan({ data, update, goals }) {
   const [editing, setEditing] = useState(false)
   const [day, setDay] = useState((new Date().getDay() + 6) % 7)
@@ -107,10 +137,12 @@ export default function Plan({ data, update, goals }) {
         <label>Day<select value={day} onChange={(e) => setDay(+e.target.value)}>
           {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => <option key={d} value={i}>{d}</option>)}
         </select></label>
-        {PLAN[day].map(([name, items], i) => {
+        {mealPlan(data.avoid)[day].map((meal, i) => {
+          if (!meal) return null
+          const [name, items] = meal
           const v = nutrition(items)
           return (
-            <div key={name} className="item">
+            <div key={i + name} className="item">
               <span>
                 <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
                 <small>{Object.entries(items).map(([id, g]) => `${id === 'pb' ? 'peanut butter' : id} ${Math.round(g * factor)} g`).join(', ')}</small>
@@ -121,6 +153,8 @@ export default function Plan({ data, update, goals }) {
           )
         })}
       </section>
+
+      <Avoid data={data} update={update} />
 
       <section>
         <h2>Settings</h2>

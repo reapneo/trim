@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 const KEY = 'trim'
 export const EMPTY = {
   profile: null, start: null, weights: [], log: [], days: {}, habits: {},
-  ticked: {}, extra: [], bought: [], products: {}, pantry: [],
+  ticked: {}, extra: [], bought: [], products: {}, pantry: [], avoid: [],
 }
 
 export const isBackup = (d) => d && Array.isArray(d.weights) && Array.isArray(d.log) && Array.isArray(d.bought)

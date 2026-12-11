@@ -1,20 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { BrowserMultiFormatReader } from '@zxing/browser'
+import { DecodeHintType } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup } from './lookup.js'
 import { swap } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
+import { hits } from './avoid.js'
+
+const newReader = () => new BrowserMultiFormatReader(new Map([[DecodeHintType.TRY_HARDER, true]]))
+// the default camera stream is only 640x480, too coarse for small barcodes
+const VIDEO = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
+
+async function readPhoto(file) {
+  const bitmap = await createImageBitmap(file)
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height))
+  const canvas = document.createElement('canvas')
+  canvas.width = bitmap.width * scale
+  canvas.height = bitmap.height * scale
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  return newReader().decodeFromCanvas(canvas).getText()
+}
 
 function Camera({ onCode }) {
   const video = useRef(null)
   const [error, setError] = useState('')
   useEffect(() => {
     let controls, closed
-    const reader = new BrowserMultiFormatReader()
+    const reader = newReader()
     reader
-      .decodeFromConstraints({ video: { facingMode: 'environment' } }, video.current, (result, _, c) => {
+      .decodeFromConstraints({ video: VIDEO }, video.current, (result, _, c) => {
         if (result && !closed) { closed = true; c.stop(); onCode(result.getText()) }
       })
       .then((c) => { controls = c; if (closed) c.stop() })
@@ -60,12 +76,23 @@ function Product({ code, found, data, update, onDone, offline }) {
   }
 
   const canEat = name && kcal !== '' && grams > 0
-  const better = swap({ name, tags: found?.tags, kcal, p })
+  const suggestion = swap({ name, tags: found?.tags, kcal, p })
+  const better = suggestion && !hits(suggestion.name, data.avoid).length ? suggestion : null
+  const excluded = hits(`${name} ${found?.tags || ''}`, data.avoid)
   const listed = better && data.extra.some((i) => i.name === better.name)
   return (
     <section>
       <h2>{found ? found.name : 'New product'}</h2>
-      {!found && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'Not in the food database. Copy the values from the label.'}</p>}
+      <p className="hint">Barcode {code}</p>
+      {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b><br />This is a name match, not an allergy check. Read the label.</p>}
+      {!found && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
+      {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Copy it from the label once and the app remembers it.</p>}
+      {(!found || found.kcal === '') && (
+        <label>No label? Use a similar food<select value="" onChange={(e) => { const f = FOODS[e.target.value]; if (f) { setKcal(f.kcal); setP(f.p); if (!name) setName(f.name); setMatch(e.target.value) } }}>
+          <option value="">Choose…</option>
+          {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
+        </select></label>
+      )}
       <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="row">
         <label>kcal per 100 g<input type="number" inputMode="decimal" min="0" max="900" value={kcal} onChange={(e) => setKcal(e.target.value)} /></label>
@@ -128,11 +155,18 @@ export default function Scan({ data, update }) {
         <section>
           {camera ? <Camera onCode={find} /> : null}
           <button onClick={() => { setCamera(!camera); setStatus('') }}>{camera ? 'Stop camera' : '📷 Scan a barcode'}</button>
+          <label>Or take a close, sharp photo of the barcode<input type="file" accept="image/*" capture="environment" onChange={async (e) => {
+            const file = e.target.files[0]
+            e.target.value = ''
+            if (!file) return
+            setCamera(false)
+            try { find(await readPhoto(file)) } catch { setStatus('No barcode found in that photo. Get closer, avoid glare, or type the number.') }
+          }} /></label>
           <form className="row" onSubmit={(e) => { e.preventDefault(); find(manual); setManual('') }}>
             <input aria-label="Barcode number" inputMode="numeric" pattern="\d{6,14}" required placeholder="Or type the barcode" value={manual} onChange={(e) => setManual(e.target.value.trim())} />
             <button>Look up</button>
           </form>
-          <p className="hint">Product data from Open Food Facts. Fresh veg and loose items: add them on the Today tab.</p>
+          <p className="hint">Product data from Open Food Facts and USDA FoodData Central. Fresh veg and loose items: add them on the Today tab.</p>
         </section>
       )}
     </>
