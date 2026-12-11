@@ -1,0 +1,130 @@
+import { useState } from 'react'
+import { PLAN } from './data.js'
+import { today, nutrition, portion, week } from './calc.js'
+import { EMPTY, isBackup } from './store.js'
+import { addLog } from './Today.jsx'
+import { share } from './Shop.jsx'
+
+export function ProfileForm({ data, update, onSaved }) {
+  const [f, setF] = useState(data.profile || { sex: 'female', age: '', height: '', weight: '', goal: '', pregnant: false })
+  const field = (key, label, min, max) => (
+    <label>
+      {label}
+      <input type="number" inputMode="decimal" step="0.1" min={min} max={max} required value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+    </label>
+  )
+  const save = (e) => {
+    e.preventDefault()
+    const profile = { ...f, age: +f.age, height: +f.height, weight: +f.weight, goal: +f.goal }
+    update((d) => ({
+      profile,
+      start: d.start || today(),
+      weights: d.weights.length ? d.weights : [{ date: today(), kg: profile.weight }],
+    }))
+    onSaved?.()
+  }
+  return (
+    <form onSubmit={save}>
+      <label>Sex<select value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}><option value="female">Female</option><option value="male">Male</option></select></label>
+      {field('age', 'Age', 13, 100)}
+      {field('height', 'Height (cm)', 120, 230)}
+      {field('weight', 'Weight (kg)', 30, 350)}
+      {field('goal', 'Goal weight (kg)', 30, 300)}
+      <label className="check"><input type="checkbox" checked={f.pregnant} onChange={(e) => setF({ ...f, pregnant: e.target.checked })} /> Pregnant or breastfeeding</label>
+      <button>Save</button>
+    </form>
+  )
+}
+
+function Chart({ weights, goal }) {
+  if (weights.length < 2) return <p className="hint">Your chart appears after the second weigh-in.</p>
+  const kgs = [...weights.map((w) => w.kg), goal]
+  const lo = Math.min(...kgs) - 1
+  const hi = Math.max(...kgs) + 1
+  const t0 = Date.parse(weights[0].date)
+  const span = Date.parse(weights.at(-1).date) - t0 || 1
+  const y = (kg) => 100 - ((kg - lo) / (hi - lo)) * 100
+  const points = weights.map((w) => `${((Date.parse(w.date) - t0) / span) * 300},${y(w.kg)}`).join(' ')
+  return (
+    <svg viewBox="-4 -4 308 108" role="img" aria-label={`Weight from ${weights[0].kg} kg to ${weights.at(-1).kg} kg, goal ${goal} kg`}>
+      <line x1="0" x2="300" y1={y(goal)} y2={y(goal)} stroke="currentColor" strokeDasharray="4" opacity="0.4" />
+      <polyline points={points} fill="none" stroke="var(--accent)" strokeWidth="3" />
+    </svg>
+  )
+}
+
+export default function Plan({ data, update, goals }) {
+  const [editing, setEditing] = useState(false)
+  const [day, setDay] = useState((new Date().getDay() + 6) % 7)
+  const factor = portion(goals.kcal)
+  const lost = data.weights[0].kg - goals.kg
+  const since = new Date(Date.now() - 7 * 864e5).toLocaleDateString('en-CA')
+
+  const checkIn = () => {
+    const logged = new Set(data.log.filter((e) => e.date > since).map((e) => e.date)).size
+    const workouts = Object.keys(data.habits).filter((d) => d > since && data.habits[d].workout).length
+    share(`My week ${week(data.start)} check-in: weight ${goals.kg} kg (${lost >= 0 ? 'down' : 'up'} ${Math.abs(lost).toFixed(1)} kg so far), food logged ${logged}/7 days, workouts ${workouts}/4. Ask me how it went!`)
+  }
+
+  const exportData = () => {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+    a.download = `trim-backup-${today()}.json`
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+
+  const importData = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    let d
+    try { d = JSON.parse(await file.text()) } catch { d = null }
+    if (!isBackup(d)) return alert('That is not a Trim backup file.')
+    if (confirm('Replace everything on this phone with the backup?')) update(() => ({ ...EMPTY, ...d }))
+  }
+
+  return (
+    <>
+      <h1>My plan</h1>
+      <section>
+        <p><b>{goals.kcal}</b> kcal and <b>{goals.protein}</b> g protein a day.</p>
+        {goals.losing
+          ? <p>About {goals.perWeek.toFixed(1)} kg a week, roughly {goals.weeks} weeks to {goals.safeGoal} kg. The first week often drops more (water).</p>
+          : <p>No calorie cut: you are at your goal, under 18, or pregnant/breastfeeding.</p>}
+        {goals.goalRaised && <p className="note">Your goal was below a healthy weight for your height, so {goals.safeGoal} kg is used.</p>}
+        <Chart weights={data.weights} goal={goals.safeGoal} />
+        <button onClick={checkIn}>Send weekly check-in to a buddy</button>
+        <p className="hint">Having someone who sees your progress and replies is the strongest booster found in app studies.</p>
+      </section>
+
+      <section>
+        <h2>Cheap meal plan</h2>
+        <label>Day<select value={day} onChange={(e) => setDay(+e.target.value)}>
+          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => <option key={d} value={i}>{d}</option>)}
+        </select></label>
+        {PLAN[day].map(([name, items], i) => {
+          const v = nutrition(items)
+          return (
+            <div key={name} className="item">
+              <span>
+                <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
+                <small>{Object.entries(items).map(([id, g]) => `${id === 'pb' ? 'peanut butter' : id} ${Math.round(g * factor)} g`).join(', ')}</small>
+                <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
+              </span>
+              <button onClick={() => addLog(update, name, v.kcal * factor, v.p * factor)}>Ate it</button>
+            </div>
+          )
+        })}
+      </section>
+
+      <section>
+        <h2>Settings</h2>
+        {editing ? <ProfileForm data={data} update={update} onSaved={() => setEditing(false)} /> : <button onClick={() => setEditing(true)}>Edit my details</button>}
+        <button onClick={exportData}>Save a backup</button>
+        <label>Restore a backup<input type="file" accept="application/json,.json" onChange={importData} /></label>
+        <p className="hint">Install: on iPhone open in Safari, Share, “Add to Home Screen”. On Android open in Chrome, menu, “Install app”.</p>
+      </section>
+    </>
+  )
+}

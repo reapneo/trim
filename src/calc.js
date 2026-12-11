@@ -1,0 +1,71 @@
+import { FOODS, PLAN } from './data.js'
+
+const DAY = 864e5
+export const today = () => new Date().toLocaleDateString('en-CA') // local YYYY-MM-DD
+
+export const nutrition = (items) =>
+  Object.entries(items).reduce(
+    (t, [id, g]) => ({ kcal: t.kcal + (FOODS[id].kcal * g) / 100, p: t.p + (FOODS[id].p * g) / 100 }),
+    { kcal: 0, p: 0 },
+  )
+
+export const planKcal = PLAN.flat().reduce((t, [, items]) => t + nutrition(items).kcal, 0) / PLAN.length
+
+// No weight loss of at least 0.2 kg against the newest weigh-in that is 14+ days older.
+export function stalled(weights) {
+  const last = weights.at(-1)
+  if (!last) return false
+  const old = weights.findLast((w) => Date.parse(last.date) - Date.parse(w.date) >= 14 * DAY)
+  return !!old && old.kg - last.kg < 0.2
+}
+
+// Mifflin-St Jeor. Floors and the underweight / under-18 / pregnancy guards are safety limits, do not remove.
+export function targets(profile, weights = []) {
+  const { sex, age, height, goal, pregnant } = profile
+  const kg = weights.at(-1)?.kg ?? profile.weight
+  const bmr = 10 * kg + 6.25 * height - 5 * age + (sex === 'male' ? 5 : -161)
+  const tdee = bmr * 1.375
+  const minGoal = Math.ceil(18.5 * (height / 100) ** 2)
+  const safeGoal = Math.max(goal, minGoal)
+  const losing = age >= 18 && !pregnant && kg > safeGoal
+  const floor = sex === 'male' ? 1500 : 1200
+  const isStalled = losing && stalled(weights)
+  const kcal = losing
+    ? Math.round(Math.max(floor, tdee - Math.min(750, tdee * 0.25) - (isStalled ? 150 : 0)))
+    : Math.round(tdee)
+  const perWeek = losing ? Math.max(0, ((tdee - kcal) * 7) / 7700) : 0
+  return {
+    kg, kcal, losing, isStalled, safeGoal,
+    protein: Math.round(1.6 * safeGoal),
+    perWeek,
+    weeks: perWeek ? Math.ceil((kg - safeGoal) / perWeek) : 0,
+    goalRaised: safeGoal > goal,
+  }
+}
+
+// Portion multiplier so the meal plan matches the calorie target.
+export const portion = (kcal) => Math.min(1.6, Math.max(0.8, kcal / planKcal))
+
+export const shoppingList = (factor) => {
+  const grams = {}
+  for (const [, items] of PLAN.flat())
+    for (const [id, g] of Object.entries(items)) grams[id] = (grams[id] || 0) + g * factor
+  return Object.entries(grams).map(([id, g]) => {
+    const f = FOODS[id]
+    const amount = f.unit ? `${Math.ceil(g / f.unit[1])} ${f.unit[0]}s` : g >= 1000 ? `${(g / 1000).toFixed(1)} kg` : `${Math.ceil(g / 10) * 10} g`
+    return { id, name: f.name, aisle: f.aisle, amount }
+  })
+}
+
+export const week = (start, now = today()) => Math.max(1, Math.floor((Date.parse(now) - Date.parse(start)) / (7 * DAY)) + 1)
+
+// Gets harder every week up to week 7.
+export const workout = (w) => ({ rounds: w < 3 ? 2 : 3, work: 25 + 5 * Math.min(w, 7), rest: 20 })
+
+export function streak(days, now = today()) {
+  let n = 0
+  const d = new Date(now + 'T12:00:00')
+  if (!days[now]) d.setDate(d.getDate() - 1) // today still open
+  while (days[d.toLocaleDateString('en-CA')]) { n++; d.setDate(d.getDate() - 1) }
+  return n
+}

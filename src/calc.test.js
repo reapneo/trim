@@ -1,0 +1,42 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { targets, stalled, planKcal, shoppingList, streak, week } from './calc.js'
+import { PLAN } from './data.js'
+import { nutrition } from './calc.js'
+
+const woman = { sex: 'female', age: 30, height: 165, weight: 80, goal: 65 }
+
+test('normal deficit', () => {
+  const t = targets(woman)
+  assert.ok(t.kcal > 1200 && t.kcal < 1800)
+  assert.ok(t.perWeek > 0.3 && t.perWeek <= 0.75)
+})
+
+test('safety limits', () => {
+  assert.equal(targets({ ...woman, age: 70, height: 150, weight: 50, goal: 45 }).kcal, 1200)
+  assert.equal(targets({ ...woman, age: 16 }).losing, false)
+  assert.equal(targets({ ...woman, pregnant: true }).losing, false)
+  assert.equal(targets({ ...woman, goal: 40 }).safeGoal, 51)
+})
+
+test('stall detection', () => {
+  const w = (date, kg) => ({ date, kg })
+  assert.equal(stalled([w('2026-01-01', 80), w('2026-01-15', 79.9)]), true)
+  assert.equal(stalled([w('2026-01-01', 80), w('2026-01-15', 79)]), false)
+  assert.equal(stalled([w('2026-01-10', 80), w('2026-01-15', 80)]), false)
+})
+
+test('meal plan days are sensible', () => {
+  assert.ok(planKcal > 1200 && planKcal < 1700, String(planKcal))
+  for (const day of PLAN) {
+    const p = day.reduce((t, [, i]) => t + nutrition(i).p, 0)
+    assert.ok(p > 70, `protein ${p}`)
+  }
+  assert.ok(shoppingList(1).find((i) => i.id === 'eggs').amount.endsWith('eggs'))
+})
+
+test('dates', () => {
+  assert.equal(week('2026-01-01', '2026-01-08'), 2)
+  assert.equal(streak({ '2026-01-01': 1, '2026-01-02': 1 }, '2026-01-03'), 2)
+  assert.equal(streak({ '2026-01-01': 1 }, '2026-01-03'), 0)
+})

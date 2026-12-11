@@ -1,0 +1,67 @@
+import { useState } from 'react'
+import { today, portion, shoppingList } from './calc.js'
+
+export async function share(text) {
+  try {
+    if (navigator.share) await navigator.share({ text })
+    else {
+      await navigator.clipboard.writeText(text)
+      alert('Copied. Paste it into a message.')
+    }
+  } catch { /* closed the share sheet */ }
+}
+
+export default function Shop({ data, update, goals }) {
+  const [name, setName] = useState('')
+  const items = [...shoppingList(portion(goals.kcal)), ...data.extra]
+  const aisles = [...new Set(items.map((i) => i.aisle))]
+  const monday = new Date()
+  monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
+  const spent = data.bought.filter((b) => b.date >= monday.toLocaleDateString('en-CA')).reduce((t, b) => t + b.price, 0)
+
+  const add = (e) => {
+    e.preventDefault()
+    update((d) => ({ extra: [...d.extra, { id: crypto.randomUUID(), name, aisle: 'My extras', amount: '' }] }))
+    setName('')
+  }
+
+  return (
+    <>
+      <h1>Shopping list</h1>
+      <p className="hint">Cheap foods for 7 days of your meal plan, one person. Works with no signal.</p>
+      {aisles.map((a) => (
+        <section key={a}>
+          <h2>{a}</h2>
+          {items.filter((i) => i.aisle === a).map((i) => (
+            <label key={i.id} className={data.ticked[i.id] ? 'check done' : 'check'}>
+              <input type="checkbox" checked={!!data.ticked[i.id]} onChange={() => update((d) => ({ ticked: { ...d.ticked, [i.id]: !d.ticked[i.id] } }))} />
+              <span>{i.name}</span>
+              <small>{i.amount}</small>
+              {a === 'My extras' && <button className="plain" aria-label={`Remove ${i.name}`} onClick={(e) => { e.preventDefault(); update((d) => ({ extra: d.extra.filter((x) => x.id !== i.id) })) }}>✕</button>}
+            </label>
+          ))}
+        </section>
+      ))}
+      <form className="row" onSubmit={add}>
+        <input aria-label="New item" placeholder="Add an item" required value={name} onChange={(e) => setName(e.target.value)} />
+        <button>Add</button>
+      </form>
+      <div className="row">
+        <button onClick={() => share(items.filter((i) => !data.ticked[i.id]).map((i) => `• ${i.name} ${i.amount}`).join('\n'))}>Share list</button>
+        <button onClick={() => confirm('Untick everything for a new week?') && update(() => ({ ticked: {} }))}>New week</button>
+      </div>
+
+      <section>
+        <h2>Scanned purchases</h2>
+        <p>Spent this week: <b>{spent.toFixed(2)}</b></p>
+        {data.bought.slice(0, 50).map((b) => (
+          <div key={b.id} className="item">
+            <span>{b.name}<small>{b.date}{b.price ? ` · ${b.price.toFixed(2)}` : ''}{b.date === today() ? ' · today' : ''}</small></span>
+            <button className="plain" aria-label={`Remove ${b.name}`} onClick={() => update((d) => ({ bought: d.bought.filter((x) => x.id !== b.id) }))}>✕</button>
+          </div>
+        ))}
+        {!data.bought.length && <p className="hint">Scan items on the Scan tab and tap “I bought it”.</p>}
+      </section>
+    </>
+  )
+}
