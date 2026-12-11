@@ -49,13 +49,18 @@ export const PLAN = [
   ['oats', 'tunaPot', 'chickenRice', 'yogSnack'],
 ].map((day) => day.map((k) => MEALS[k]))
 
+// hardOnBack is left out of the back-friendly routine; backOnly appears only in it.
 export const EXERCISES = [
-  { id: 'jacks', name: 'Jumping jacks', does: 'Burns energy, warms you up', tip: 'Land softly. Low impact: step one foot out at a time.' },
-  { id: 'squat', name: 'Squats', does: 'Tones thighs and bum', tip: 'Sit back, chest up, weight in your heels, knees follow your toes.' },
-  { id: 'pushup', name: 'Knee push-ups', does: 'Tones chest, arms and core', tip: 'Straight line from head to knees. Too hard? Hands on a table.' },
-  { id: 'bridge', name: 'Glute bridge', does: 'Tones bum and lower back', tip: 'Push through heels, squeeze at the top, do not arch your back.' },
-  { id: 'deadbug', name: 'Dead bug', does: 'Deep lower-belly muscles', tip: 'Lower back stays pressed to the floor. Breathe out as you reach.' },
-  { id: 'revcrunch', name: 'Reverse crunch', does: 'Lower abs', tip: 'Curl your hips up slowly. Do not swing your legs.' },
-  { id: 'plank', name: 'Forearm plank', does: 'Whole core', tip: 'Elbows under shoulders, squeeze belly and bum, keep breathing.' },
-  { id: 'climber', name: 'Mountain climbers', does: 'Core and cardio', tip: 'Hips level. Slow steps are fine.' },
+  { id: 'jacks', name: 'Jumping jacks', does: 'Burns energy, warms you up', muscles: 'Thighs, calves, shoulders', tip: 'Land softly. Low impact: step one foot out at a time.', hardOnBack: true },
+  { id: 'march', name: 'Marching on the spot', does: 'Gentle warm-up', muscles: 'Front thighs, lower belly', tip: 'Stand tall, lift knees only as high as feels good. Hold a chair if you like.', backOnly: true },
+  { id: 'squat', name: 'Squats', does: 'Tones thighs and bum', muscles: 'Front thighs, bum', tip: 'Sit back, chest up, weight in your heels, knees follow your toes.', backTip: 'Go half way down, or sit to a chair and stand up again.' },
+  { id: 'pushup', name: 'Knee push-ups', does: 'Tones chest, arms and core', muscles: 'Chest, back of arms', tip: 'Straight line from head to knees. Too hard? Hands on a table.', backTip: 'Do them standing against a wall if your back sags.' },
+  { id: 'bridge', name: 'Glute bridge', does: 'Tones bum and lower back', muscles: 'Bum, back of thighs', tip: 'Push through heels, squeeze at the top, do not arch your back.', backTip: 'Lift only as high as is comfortable.' },
+  { id: 'deadbug', name: 'Dead bug', does: 'Deep lower-belly muscles', muscles: 'Belly', tip: 'Lower back stays pressed to the floor. Breathe out as you reach.', backTip: 'Move only the legs, or only the arms, if your back lifts.' },
+  { id: 'birddog', name: 'Bird dog', does: 'Steadies your back', muscles: 'Lower back, bum', tip: 'Reach opposite arm and leg, hips level, back flat. Hold 3 seconds each side.', backOnly: true },
+  { id: 'revcrunch', name: 'Reverse crunch', does: 'Lower abs', muscles: 'Lower belly', tip: 'Curl your hips up slowly. Do not swing your legs.', hardOnBack: true },
+  { id: 'plank', name: 'Forearm plank', does: 'Whole core', muscles: 'Belly, sides, shoulders', tip: 'Elbows under shoulders, squeeze belly and bum, keep breathing.', backTip: 'Rest on your knees and hold for 10 seconds at a time.' },
+  { id: 'climber', name: 'Mountain climbers', does: 'Core and cardio', muscles: 'Belly, front thighs, shoulders', tip: 'Hips level. Slow steps are fine.', hardOnBack: true },
 ]
+
+export const routine = (backCare) => EXERCISES.filter((e) => (backCare ? !e.hardOnBack : !e.backOnly))

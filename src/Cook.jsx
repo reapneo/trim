@@ -1,0 +1,79 @@
+import { useState } from 'react'
+import { FOODS } from './data.js'
+import { RECIPES } from './recipes.js'
+import { nutrition } from './calc.js'
+import { missing, cook } from './pantry.js'
+import { addLog } from './Today.jsx'
+
+const label = (food) => (food === 'pb' ? 'peanut butter' : food === 'frozen' ? 'frozen veg' : food)
+const amount = (food, g) => (g == null ? 'some' : food === 'eggs' ? `${Math.round((g / 55) * 10) / 10} eggs` : `${Math.round(g)} g`)
+
+export default function Cook({ data, update }) {
+  const [food, setFood] = useState('eggs')
+  const [grams, setGrams] = useState('')
+  const [servings, setServings] = useState(1)
+
+  const add = (e) => {
+    e.preventDefault()
+    const g = grams === '' ? null : Number(grams) * (food === 'eggs' ? 55 : 1)
+    update((d) => ({ pantry: [{ id: crypto.randomUUID(), food, name: FOODS[food].name, grams: g }, ...d.pantry] }))
+    setGrams('')
+  }
+
+  const recipes = RECIPES.map((r) => ({ ...r, need: missing(data.pantry, r.items, servings) })).sort((a, b) => a.need.length - b.need.length)
+
+  const cooked = (r) => {
+    const v = nutrition(r.items)
+    addLog(update, r.name, v.kcal, v.p)
+    update((d) => ({ pantry: cook(d.pantry, r.items, servings) }))
+    alert('Logged one serving for you and updated your kitchen.')
+  }
+
+  const shop = (r) =>
+    update((d) => {
+      const extra = r.need.filter((f) => !d.extra.some((x) => x.name === FOODS[f].name))
+      return { extra: [...d.extra, ...extra.map((f) => ({ id: crypto.randomUUID(), name: FOODS[f].name, aisle: 'My extras', amount: '' }))] }
+    })
+
+  return (
+    <>
+      <h1>Cook</h1>
+      <section>
+        <h2>In my kitchen</h2>
+        <p className="hint">Scan barcodes on the Scan tab, or add fresh food here. Leave the amount empty if you are not sure.</p>
+        <form className="row" onSubmit={add}>
+          <select aria-label="Food" value={food} onChange={(e) => setFood(e.target.value)}>
+            {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
+          </select>
+          <input aria-label={food === 'eggs' ? 'Number of eggs' : 'Grams'} type="number" inputMode="numeric" min="1" max="20000" placeholder={food === 'eggs' ? 'eggs' : 'g'} value={grams} onChange={(e) => setGrams(e.target.value)} />
+          <button>Add</button>
+        </form>
+        {data.pantry.map((i) => (
+          <div key={i.id} className="item">
+            <span>{i.name}<small>{amount(i.food, i.grams)}{i.food ? '' : ' · not used in recipes'}</small></span>
+            <button className="plain" aria-label={`Remove ${i.name}`} onClick={() => update((d) => ({ pantry: d.pantry.filter((x) => x.id !== i.id) }))}>✕</button>
+          </div>
+        ))}
+        {!data.pantry.length && <p className="hint">Nothing yet.</p>}
+      </section>
+
+      <section>
+        <h2>Weight loss recipes</h2>
+        <p className="hint">Recipes you can make now come first. Salt, spices, garlic and water are assumed.</p>
+        <label>Servings to cook<select value={servings} onChange={(e) => setServings(+e.target.value)}>{[1, 2, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+        {recipes.map((r) => {
+          const v = nutrition(r.items)
+          return (
+            <details key={r.name}>
+              <summary><span>{r.name}<small>{r.need.length ? `Missing ${r.need.length}` : '✓ You have everything'} · {Math.round(v.kcal)} kcal · {Math.round(v.p)} g protein · {r.mins} min</small></span></summary>
+              <ul>{Object.entries(r.items).map(([f, g]) => <li key={f}>{amount(f, g * servings)} {f === 'eggs' ? '' : label(f)} {r.need.includes(f) ? '(missing)' : '✓'}</li>)}</ul>
+              <ol>{r.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+              <button onClick={() => cooked(r)}>I cooked and ate it</button>
+              {r.need.length > 0 && <button onClick={() => shop(r)}>Add missing to shopping list</button>}
+            </details>
+          )
+        })}
+      </section>
+    </>
+  )
+}

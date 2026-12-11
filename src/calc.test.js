@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
 import { targets, stalled, planKcal, shoppingList, streak, week, ageFrom } from './calc.js'
-import { PLAN } from './data.js'
+import { PLAN, EXERCISES, routine } from './data.js'
 import { nutrition } from './calc.js'
 
 const woman = { sex: 'female', age: 30, height: 165, weight: 80, goal: 65 }
@@ -45,4 +46,12 @@ test('dates', () => {
   assert.equal(week('2026-01-01', '2026-01-08'), 2)
   assert.equal(streak({ '2026-01-01': 1, '2026-01-02': 1 }, '2026-01-03'), 2)
   assert.equal(streak({ '2026-01-01': 1 }, '2026-01-03'), 0)
+})
+
+test('back-friendly routine', () => {
+  const ids = routine(true).map((e) => e.id)
+  assert.ok(ids.includes('birddog') && !['jacks', 'revcrunch', 'climber'].some((x) => ids.includes(x)))
+  assert.equal(routine(false).length, 8)
+  const mouth = ['slide', 'suction', 'backdown', 'aah'].map((x) => `mouth-${x}`)
+  for (const id of [...EXERCISES.map((e) => e.id), ...mouth]) assert.ok(existsSync(`public/anim/${id}.webp`), id)
 })

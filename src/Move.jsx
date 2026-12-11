@@ -1,13 +1,16 @@
 import { useEffect, useState } from 'react'
-import { EXERCISES } from './data.js'
+import { routine } from './data.js'
+import Snore from './Snore.jsx'
 import { today, week, workout } from './calc.js'
 
 const Anim = ({ ex }) => <img className="anim" src={`anim/${ex.id}.webp`} alt={`Animated demonstration of ${ex.name}`} width="480" height="480" />
 
-function Player({ plan, onExit, onFinish }) {
+const tip = (ex, back) => (back && ex.backTip ? `${ex.tip} Bad back: ${ex.backTip}` : ex.tip)
+
+function Player({ plan, back, onExit, onFinish }) {
   const steps = []
   for (let r = 1; r <= plan.rounds; r++)
-    for (const ex of EXERCISES) steps.push({ ex, r, rest: true, secs: plan.rest }, { ex, r, rest: false, secs: plan.work })
+    for (const ex of routine(back)) steps.push({ ex, r, rest: true, secs: plan.rest }, { ex, r, rest: false, secs: plan.work })
   const [i, setI] = useState(0)
   const [left, setLeft] = useState(steps[0].secs)
   const [paused, setPaused] = useState(false)
@@ -38,7 +41,8 @@ function Player({ plan, onExit, onFinish }) {
       <p>Round {step.r} of {plan.rounds}</p>
       <Anim ex={step.ex} />
       <p className={step.rest ? 'timer rest' : 'timer'} role="timer">{left}</p>
-      <p>{step.ex.tip}</p>
+      <p><b>Working:</b> {step.ex.muscles}</p>
+      <p>{tip(step.ex, back)}</p>
       <div className="row">
         <button onClick={() => setPaused(!paused)}>{paused ? 'Resume' : 'Pause'}</button>
         <button onClick={() => go(i + 1)}>Skip</button>
@@ -50,6 +54,7 @@ function Player({ plan, onExit, onFinish }) {
 
 export default function Move({ data, update }) {
   const [playing, setPlaying] = useState(false)
+  const back = !!data.profile.backCare
   const w = week(data.start)
   const plan = workout(w)
   const done = Object.keys(data.habits).filter((d) => data.habits[d].workout)
@@ -61,21 +66,29 @@ export default function Move({ data, update }) {
     alert('Workout done. Well done!')
   }
 
-  if (playing) return <Player plan={plan} onExit={() => setPlaying(false)} onFinish={finish} />
+  if (playing) return <Player plan={plan} back={back} onExit={() => setPlaying(false)} onFinish={finish} />
 
   return (
     <>
       <h1>Workout · week {w}</h1>
       <p>{plan.rounds} rounds, {plan.work} s work, {plan.rest} s rest. Aim for 4 days a week, walk on the other days. Done this week: <b>{thisWeek}/4</b></p>
+      <label className="check">
+        <input type="checkbox" checked={back} onChange={() => update((d) => ({ profile: { ...d.profile, backCare: !back } }))} />
+        I have back problems (gentler moves)
+      </label>
+      {back && <p className="note">Jumping, mountain climbers and crunches are swapped for marching and bird dog. Move slowly and stop if pain increases. See a doctor first after an injury or surgery, and urgently for numbness, leg weakness, or loss of bladder or bowel control.</p>}
       <button onClick={() => setPlaying(true)}>▶ Start workout</button>
       <p className="note">No exercise burns fat from one spot. Belly and FUPA shrink as your total body fat drops (food does most of that); these moves tone the muscle underneath. Stop for pain, dizziness or chest pain. Pregnant, recently gave birth or have a belly muscle gap: ask a doctor or physio first.</p>
-      {EXERCISES.map((ex) => (
+      <p className="hint">The orange glow shows the muscles each move works.</p>
+      {routine(back).map((ex) => (
         <section key={ex.id}>
           <h2>{ex.name} <small>{ex.does}</small></h2>
           <Anim ex={ex} />
-          <p>{ex.tip}</p>
+          <p><b>Working:</b> {ex.muscles}</p>
+          <p>{tip(ex, back)}</p>
         </section>
       ))}
+      <Snore />
     </>
   )
 }

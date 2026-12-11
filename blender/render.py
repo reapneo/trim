@@ -4,6 +4,9 @@ blender -b --python render.py -- test    -> test/<id>_<keyframe>.png (pose check
 Directions are world space: +x character's left, -y forward, +z up."""
 import bpy, math, os, subprocess, sys, shutil, tempfile
 from mathutils import Vector, Matrix, Quaternion
+from mathutils.geometry import normal
+from mathutils.kdtree import KDTree
+from bl_ext.blender_org.mpfb.services.locationservice import LocationService
 from bl_ext.blender_org.mpfb.services.humanservice import HumanService
 from bl_ext.blender_org.mpfb.services.targetservice import TargetService
 
@@ -12,13 +15,32 @@ OUT = os.path.join(HERE, "..", "public", "anim")
 TEST = "test" in sys.argv
 
 # ---------- character ----------
+# Body, skin, hair, eyes and sportswear from MPFB plus the CC0 "makehuman_system_assets" pack.
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 macro = TargetService.get_default_macro_info_dict()
-macro.update(gender=0.0, age=0.5, muscle=0.62, weight=0.55, height=0.5)
+macro.update(gender=0.0, age=0.5, muscle=0.62, weight=0.55, height=0.5, race={"asian": 0.0, "caucasian": 0.2, "african": 0.8})
 body = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(body, "game_engine")
+DATA = LocationService.get_user_data()
+
+
+def add(path, kind, material_type="MAKESKIN"):
+    return HumanService.add_mhclo_asset(os.path.join(DATA, path), body, asset_type=kind, material_type=material_type)
+
+
+add("eyes/high-poly/high-poly.mhclo", "Eyes")
+add("eyebrows/eyebrow001/eyebrow001.mhclo", "Eyebrows")
+add("eyelashes/eyelashes01/eyelashes01.mhclo", "Eyelashes")
+add("hair/ponytail01/ponytail01.mhclo", "Hair")
+suit = add("clothes/female_sportsuit01/female_sportsuit01.mhclo", "Clothes")
+shoes = add("clothes/shoes05/shoes05.mhclo", "Clothes")
+HumanService.set_character_skin(os.path.join(DATA, "skins/young_african_female/young_african_female.mhmat"), body, skin_type="MAKESKIN")
 bpy.context.view_layer.update()
+lift = suit.modifiers.new("over_socks", "DISPLACE")  # push the cloth out so socks and skin do not poke through
+lift.strength, lift.mid_level = 0.004, 0
+CHARACTER = [o for o in bpy.data.objects if o.type == "MESH"]
+CONTACT = [body, suit, shoes]  # the surfaces that can touch the floor
 
 
 def material(name, rgb, rough=0.55, sss=0.0):
@@ -34,13 +56,6 @@ def material(name, rgb, rough=0.55, sss=0.0):
     return m
 
 
-MATS = {k: i for i, k in enumerate(["skin", "top", "legs", "shoe", "hair", "lips", "eye", "iris", "brow"])}
-body.data.materials.clear()
-for args in [("skin", (176, 120, 90), 0.5, 0.15), ("top", (230, 84, 112), 0.7), ("legs", (38, 44, 60), 0.65),
-             ("shoe", (238, 238, 240), 0.4), ("hair", (38, 24, 18), 0.45), ("lips", (158, 82, 76), 0.35),
-             ("eye", (225, 222, 218), 0.2), ("iris", (45, 28, 18), 0.15), ("brow", (60, 40, 28), 0.6)]:
-    body.data.materials.append(material(*args))
-
 names = {g.index: g.name for g in body.vertex_groups}
 vg = [{names[g.group] for g in v.groups if g.weight > 0.5} for v in body.data.vertices]
 dom = []
@@ -53,69 +68,96 @@ co = [k.co.copy() for k in keys.data]
 body.shape_key_remove(keys)
 body_z = [co[i].z for i in range(len(co)) if "body" in vg[i]]
 floor, H = min(body_z), max(body_z) - min(body_z)
-eye_y = {s: min(co[i].y for i in range(len(co)) if f"helper-{s}-eye" in vg[i]) for s in "lr"}
-eye_c = {}
-for s in "lr":
-    pts = [co[i] for i in range(len(co)) if f"helper-{s}-eye" in vg[i]]
-    eye_c[s] = sum(pts, Vector()) / len(pts)
 
-for p in body.data.polygons:
-    ids = list(p.vertices)
-    c = sum((co[i] for i in ids), Vector()) / len(ids)
-    z = (c.z - floor) / H
-    has = lambda g: all(g in vg[i] for i in ids)
-    bone = dom[ids[0]]
-    kind = "skin"
-    eye = "l" if has("helper-l-eye") else "r" if has("helper-r-eye") else None
-    if eye:
-        d = Vector((c.x - eye_c[eye].x, 0, c.z - eye_c[eye].z)).length
-        kind = "iris" if d < 0.0065 and c.y < eye_c[eye].y else "eye"
-    elif has("lips"):
-        kind = "lips"
-    elif has("scalp"):
-        kind = "hair"
-    elif bone.startswith(("foot", "ball")) or (bone.startswith("calf") and z < 0.065):
-        kind = "shoe"
-    elif bone.startswith(("thigh", "calf", "pelvis")) and z < 0.615:
-        kind = "legs"
-    elif bone.startswith("spine") and z < 0.615:
-        kind = "legs"
-    elif bone.startswith(("spine", "clavicle")) and 0.69 < z < 0.815:
-        kind = "top"
-    p.material_index = MATS[kind]
-
-show = body.vertex_groups.new(name="show")
-show.add([i for i, g in enumerate(vg) if g & {"body", "helper-l-eye", "helper-r-eye"}], 1, "ADD")
-body.modifiers["Hide helpers"].vertex_group = "show"
-sub = body.modifiers.new("smooth", "SUBSURF")
-sub.levels = sub.render_levels = 1
-sub.show_viewport = False  # smooth only when rendering; posing updates the mesh dozens of times per frame
-for p in body.data.polygons:
-    p.use_smooth = True
-
-# bun and eyebrows follow the head bone
-head_pts = [co[i] for i in range(len(co)) if "scalp" in vg[i]]
-top_z = max(p.z for p in head_pts)
-back_y = max(p.y for p in head_pts)
-
-
-def follow_head(obj, mat):
-    obj.data.materials.append(mat)
-    for p in obj.data.polygons:
+if not any(m.type == "SUBSURF" for m in body.modifiers):
+    body.modifiers.new("smooth", "SUBSURF").levels = 1
+SUBSURFS = [m for o in CHARACTER for m in o.modifiers if m.type == "SUBSURF"]
+for m in SUBSURFS:
+    m.render_levels = 1
+    m.show_viewport = False  # smooth only when rendering; posing updates the mesh dozens of times per frame
+for o in CHARACTER:
+    for p in o.data.polygons:
         p.use_smooth = True
-    bpy.context.view_layer.update()
-    m = obj.matrix_world.copy()
-    obj.parent, obj.parent_type, obj.parent_bone = rig, "BONE", "head"
-    bpy.context.view_layer.update()
-    obj.matrix_world = m
+
+# ---------- muscle highlight ----------
+# name: (bones, height from/to as a fraction of body height, which way the skin faces)
+TORSO = ("pelvis", "spine_01", "spine_02")
+front, behind, side = (lambda n: n.y < -0.5), (lambda n: n.y > 0.3), (lambda n: abs(n.x) > 0.6)
+REGIONS = {
+    "abs": (TORSO, 0.55, 0.69, front), "lower_abs": (TORSO, 0.53, 0.62, front), "obliques": (TORSO, 0.57, 0.69, side),
+    "lower_back": (TORSO, 0.57, 0.69, behind), "glutes": (("pelvis", "thigh"), 0.47, 0.58, behind),
+    "quads": (("thigh",), 0.28, 0.52, front), "hamstrings": (("thigh",), 0.28, 0.47, behind),
+    "calves": (("calf",), 0.1, 0.3, behind), "chest": (("spine_02", "spine_03", "clavicle"), 0.70, 0.79, front),
+    "shoulders": (("upperarm", "clavicle"), 0.755, 0.86, lambda n: abs(n.x) > 0.3 or n.z > 0.4),
+    "triceps": (("upperarm",), 0.62, 0.755, behind),
+}
+MUSCLES = {
+    "jacks": ["calves", "quads", "shoulders"], "march": ["quads", "lower_abs"], "squat": ["quads", "glutes"],
+    "pushup": ["chest", "triceps"], "bridge": ["glutes", "hamstrings"], "deadbug": ["abs"], "revcrunch": ["lower_abs"],
+    "plank": ["abs", "obliques", "shoulders"], "climber": ["abs", "quads", "shoulders"], "birddog": ["lower_back", "glutes"],
+}
+# a per-vertex "glow" value, blurred so muscle edges are soft, tints and lights the skin and clothes
+ORANGE = (1, 0.09, 0, 1)
+GLOW = []  # emission strength inputs, one per tinted material
+for o in CONTACT:
+    o.data.attributes.new("glow", "FLOAT", "POINT")
+for mat in {slot.material for o in (body, suit) for slot in o.material_slots}:
+    tree = mat.node_tree
+    bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    attr, tint, lit = tree.nodes.new("ShaderNodeAttribute"), tree.nodes.new("ShaderNodeMix"), tree.nodes.new("ShaderNodeMath")
+    attr.attribute_name = "glow"
+    tint.data_type, lit.operation = "RGBA", "MULTIPLY"
+    base_in = bsdf.inputs["Base Color"]
+    if base_in.is_linked:
+        tree.links.new(base_in.links[0].from_socket, tint.inputs[6])
+    else:
+        tint.inputs[6].default_value = base_in.default_value
+    tint.inputs[7].default_value = ORANGE
+    soft = tree.nodes.new("ShaderNodeMath")
+    soft.operation = "MULTIPLY"
+    soft.inputs[1].default_value = 0.7
+    tree.links.new(attr.outputs["Fac"], soft.inputs[0])
+    tree.links.new(soft.outputs[0], tint.inputs[0])
+    tree.links.new(tint.outputs[2], base_in)
+    tree.links.new(attr.outputs["Fac"], lit.inputs[0])
+    tree.links.new(lit.outputs[0], bsdf.inputs["Emission Strength"])
+    bsdf.inputs["Emission Color"].default_value = ORANGE
+    GLOW.append(lit.inputs[1])
+EDGES = [tuple(e.vertices) for e in body.data.edges]
+kd = KDTree(len(co))
+for i, p_ in enumerate(co):
+    if "body" in vg[i]:
+        kd.insert(p_, i)
+kd.balance()
+NEAREST = [kd.find(v.co)[1] for v in suit.data.vertices]  # clothes vertex -> skin vertex under it
 
 
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.052, location=(0, back_y - 0.012, top_z - 0.04))
-follow_head(bpy.context.object, body.data.materials[MATS["hair"]])
-for s in "lr":
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, location=(eye_c[s].x, eye_y[s] - 0.008, eye_c[s].z + 0.026))
-    bpy.context.object.scale = (0.022, 0.004, 0.0032)
-    follow_head(bpy.context.object, body.data.materials[MATS["brow"]])
+def highlight(names_):
+    regions = [REGIONS[n] for n in names_]
+    hits, total = [0] * len(co), [0] * len(co)
+    for p in body.data.polygons:
+        ids = list(p.vertices)
+        pts = [co[i] for i in ids]
+        z = (sum(v.z for v in pts) / len(pts) - floor) / H
+        n = normal(pts)
+        hit = any(dom[ids[0]].startswith(bones_) and lo < z < hi and faces(n) for bones_, lo, hi, faces in regions)
+        for i in ids:
+            hits[i] += hit
+            total[i] += 1
+    glow = [h / t if t else 0 for h, t in zip(hits, total)]
+    assert any(glow), names_
+    for _ in range(3):
+        acc, cnt = glow[:], [1] * len(co)
+        for a_, b_ in EDGES:
+            acc[a_] += glow[b_]
+            acc[b_] += glow[a_]
+            cnt[a_] += 1
+            cnt[b_] += 1
+        glow = [x / c for x, c in zip(acc, cnt)]
+    for o, values in ((body, glow), (suit, [glow[i] for i in NEAREST])):
+        o.data.attributes["glow"].data.foreach_set("value", values)
+        o.data.update()
+
 
 # ---------- posing ----------
 ORDER = ["spine_01", "spine_02", "spine_03", "neck_01", "head"] + [
@@ -139,7 +181,8 @@ def pose(**kw):
             x, y, z = p.get(f"{short}_{s}", p[short])
             d[f"{bone}_{s}"] = V(x if s == "l" else -x, y, z)
     for s in "lr":
-        d[f"hand_{s}"] = V(*p["hd"]) if "hd" in p else d[f"lowerarm_{s}"]
+        hd = p.get(f"hd_{s}", p.get("hd"))  # a lifted arm passes hd_l/hd_r=None to follow the forearm
+        d[f"hand_{s}"] = V(*hd) if hd else d[f"lowerarm_{s}"]
     if "spine" in p:
         for b in ("spine_01", "spine_02", "spine_03", "neck_01", "head"):
             d[b] = V(*p["spine"])
@@ -176,17 +219,22 @@ def apply(p):
 
 def evaluated_points():
     dg = bpy.context.evaluated_depsgraph_get()
-    ev = body.evaluated_get(dg)
-    return [ev.matrix_world @ v.co for v in ev.data.vertices]
+    points = []
+    for o in CONTACT:
+        ev = o.evaluated_get(dg)
+        points += [ev.matrix_world @ v.co for v in ev.data.vertices]
+    return points
 
 
 def place(p, anchor):
     """Pose, drop onto the floor and keep the anchor bones from sliding."""
     apply(p)
-    sub.show_viewport = True  # ground on the smoothed skin that gets rendered, it sits slightly inside the base mesh
+    for m in SUBSURFS:  # ground on the smoothed surface that gets rendered, it sits slightly inside the base mesh
+        m.show_viewport = True
     bpy.context.view_layer.update()
     zmin = min(v.z for v in evaluated_points()) + 0.004  # sink 4 mm so contacts do not read as hovering
-    sub.show_viewport = False
+    for m in SUBSURFS:
+        m.show_viewport = False
     bpy.context.view_layer.update()
     pts = [rig.pose.bones[n].tail for n in anchor]
     c = sum(pts, Vector()) / len(pts)
@@ -194,21 +242,23 @@ def place(p, anchor):
     bpy.context.view_layer.update()
 
 
-BONE_NAMES = {g.index: g.name for g in body.vertex_groups if g.name in bones}
+BONE_NAMES = {o: {g.index: g.name for g in o.vertex_groups if g.name in bones} for o in CONTACT}
 
 
 def lows():
     """Lowest point (m) of each body part in the current pose."""
-    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    dg = bpy.context.evaluated_depsgraph_get()
     low = {}
-    for v in ev.data.vertices:
-        w = [(g.weight, BONE_NAMES[g.group]) for g in v.groups if g.group in BONE_NAMES]
-        if not w:
-            continue
-        bone, z = max(w)[1], v.co.z
-        for part, prefixes in PARTS.items():
-            if bone.startswith(prefixes):
-                low[part] = min(low.get(part, 9), z)
+    for o in CONTACT:
+        names_ = BONE_NAMES[o]
+        for v in o.evaluated_get(dg).data.vertices:
+            w = [(g.weight, names_[g.group]) for g in v.groups if g.group in names_]
+            if not w:
+                continue
+            bone, z = max(w)[1], v.co.z
+            for part, prefixes in PARTS.items():
+                if bone.startswith(prefixes):
+                    low[part] = min(low.get(part, 9), z)
     return low
 
 
@@ -281,9 +331,22 @@ mA = pose(pitch=72, th_l=tucked[0], ca_l=tucked[1], th_r=back[0], ca_r=back[1], 
 mM = pose(pitch=72, th=back[0], ca=back[1], **hands)
 mB = pose(pitch=72, th_r=tucked[0], ca_r=tucked[1], th_l=back[0], ca_l=back[1], **hands)
 
+# back-friendly moves
+up_l = dict(th_l=(0.03, -0.9, -0.42), ca_l=(0, 0.12, -1), ua_r=(0.15, -0.55, -0.82), la_r=(0.08, -0.85, -0.5))
+up_r = dict(th_r=(0.03, -0.9, -0.42), ca_r=(0, 0.12, -1), ua_l=(0.15, -0.55, -0.82), la_l=(0.08, -0.85, -0.5))
+wA, wL, wR = pose(), pose(**up_l), pose(**up_r)
+
+four = dict(pitch=80, ua=(0.1, 0, -1), la=(0.02, -0.03, -1), th=(0.05, 0, -1), ca=(0, 1, -0.03), ft=(0, 1, -0.2), hd=palm)
+reach, kick = (0.12, -1, 0.04), (0.04, 1, 0.03)
+gA = pose(**four)
+gB = pose(**four, ua_r=reach, la_r=reach, hd_r=None, th_l=kick, ca_l=kick, ft_l=kick)
+gC = pose(**four, ua_l=reach, la_l=reach, hd_l=None, th_r=kick, ca_r=kick, ft_r=kick)
+
 # id: (keyframe loop, frames per step, anchor bones, parts that must both touch the floor, camera azimuth from the front, elevation)
 EXERCISES = {
     "jacks": ([jA, jB, jC, jB], 6, HIPS, None, 18, 8),
+    "march": ([wA, wL, wA, wR], 10, HIPS, None, 40, 8),
+    "birddog": ([gA, gB, gA, gC], 18, HIPS, ("hands", "knees"), 74, 14),
     "squat": ([sA, sB], 20, FEET, None, 55, 10),
     "pushup": ([uA, uB], 20, HANDS, ("hands", "knees"), 78, 12),
     "bridge": ([bA, bB], 20, FEET, ("shoulders", "feet"), 80, 14),
@@ -296,9 +359,10 @@ EXERCISES = {
 # ---------- studio ----------
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
-scene.cycles.samples = 48
+scene.cycles.samples = 64
 scene.cycles.use_denoising = True
 scene.render.film_transparent = True
+scene.view_settings.exposure = 0.35
 scene.render.use_persistent_data = True
 prefs = bpy.context.preferences.addons["cycles"].preferences
 for kind in ("OPTIX", "CUDA", "HIP"):
@@ -323,7 +387,7 @@ bg.inputs["Color"].default_value = (0.72, 0.74, 0.8, 1)
 bg.inputs["Strength"].default_value = 0.75
 bpy.ops.mesh.primitive_plane_add(size=60)
 bpy.context.object.is_shadow_catcher = True
-for rot, power, color in [((16, 0, 25), 2.6, (1, 0.95, 0.9)), ((60, 0, -70), 1.0, (0.85, 0.9, 1)), ((-50, 0, 160), 1.6, (1, 1, 1))]:
+for rot, power, color in [((16, 0, 25), 2.6, (1, 0.95, 0.9)), ((70, 0, -55), 1.8, (0.85, 0.9, 1)), ((-50, 0, 160), 1.6, (1, 1, 1))]:
     light = bpy.data.lights.new("sun", "SUN")
     light.energy, light.color, light.angle = power, color, math.radians(22)
     light.use_shadow = rot == (16, 0, 25)
@@ -359,6 +423,7 @@ for ex, (loop, n, anchor, contact, az, el) in EXERCISES.items():
         frames = loop
     else:
         frames = [mix(loop[i], loop[(i + 1) % len(loop)], smooth(f / n)) for i in range(len(loop)) for f in range(n)]
+    highlight(MUSCLES[ex])
     frames = [level(p, contact) for p in frames]
     points = []
     for p in frames:
@@ -368,6 +433,8 @@ for ex, (loop, n, anchor, contact, az, el) in EXERCISES.items():
     tmp = os.path.join(HERE, "test") if TEST else tempfile.mkdtemp()
     for i, p in enumerate(frames):
         place(p, anchor)
+        for strength in GLOW:  # pulse
+            strength.default_value = 0.22 + 0.22 * math.sin(2 * math.pi * i / len(frames))
         scene.render.filepath = os.path.join(tmp, f"{ex}_{i:03d}.png")
         bpy.ops.render.render(write_still=True)
     if not TEST:

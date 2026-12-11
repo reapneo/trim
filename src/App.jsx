@@ -5,10 +5,11 @@ import Today from './Today.jsx'
 import Scan from './Scan.jsx'
 import Shop from './Shop.jsx'
 import Move from './Move.jsx'
+import Cook from './Cook.jsx'
 import Plan, { ProfileForm } from './Plan.jsx'
 
-const TABS = { Today: '🏠', Scan: '📷', Shop: '🛒', Move: '🏃', Plan: '📈' }
-const SCREENS = { Today, Scan, Shop, Move, Plan }
+const TABS = { Today: '🏠', Scan: '📷', Shop: '🛒', Cook: '🍳', Move: '🏃', Plan: '📈' }
+const SCREENS = { Today, Scan, Shop, Cook, Move, Plan }
 
 export default function App() {
   const [data, update] = useStore()
