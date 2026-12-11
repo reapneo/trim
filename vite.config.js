@@ -14,7 +14,7 @@ export default defineConfig({
         icons: [192, 512].map((s) => ({ src: `icon-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })),
       },
       // everything, animations included, is cached on first visit so it works with no signal
-      workbox: { globPatterns: ['**/*.{js,css,html,webp,png}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
+      workbox: { globPatterns: ['**/*.{js,css,html,webp,png,json}'], maximumFileSizeToCacheInBytes: 6 * 1024 * 1024 },
     }),
   ],
 })

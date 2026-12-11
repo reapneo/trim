@@ -32,7 +32,7 @@ def noise_bump(mat, scale, strength):
 
 
 M = {
-    "skin": noise_bump(material("m_skin", (132, 88, 68), 0.5, 0.3), 700, 0.15),
+    "skin": noise_bump(material("m_skin", (190, 134, 104), 0.5, 0.3), 700, 0.15),
     "flesh": noise_bump(material("m_flesh", (206, 128, 118), 0.55, 0.3), 260, 0.35),
     "cavity": material("m_cavity", (62, 22, 28), 0.8),
     "bone": noise_bump(material("m_bone", (230, 214, 184), 0.6, 0.2), 900, 0.5),

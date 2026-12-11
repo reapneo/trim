@@ -19,7 +19,7 @@ TEST = "test" in sys.argv
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o)
 macro = TargetService.get_default_macro_info_dict()
-macro.update(gender=0.0, age=0.5, muscle=0.62, weight=0.55, height=0.5, race={"asian": 0.0, "caucasian": 0.2, "african": 0.8})
+macro.update(gender=0.0, age=0.5, muscle=0.62, weight=0.55, height=0.5, race={"asian": 0.0, "caucasian": 1.0, "african": 0.0})
 body = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(body, "game_engine")
 DATA = LocationService.get_user_data()
@@ -35,7 +35,7 @@ add("eyelashes/eyelashes01/eyelashes01.mhclo", "Eyelashes")
 add("hair/ponytail01/ponytail01.mhclo", "Hair")
 suit = add("clothes/female_sportsuit01/female_sportsuit01.mhclo", "Clothes")
 shoes = add("clothes/shoes05/shoes05.mhclo", "Clothes")
-HumanService.set_character_skin(os.path.join(DATA, "skins/young_african_female/young_african_female.mhmat"), body, skin_type="MAKESKIN")
+HumanService.set_character_skin(os.path.join(DATA, "skins/young_caucasian_female/young_caucasian_female.mhmat"), body, skin_type="MAKESKIN")
 bpy.context.view_layer.update()
 lift = suit.modifiers.new("over_socks", "DISPLACE")  # push the cloth out so socks and skin do not poke through
 lift.strength, lift.mid_level = 0.004, 0
@@ -381,7 +381,7 @@ scene.render.engine = "CYCLES"
 scene.cycles.samples = 64
 scene.cycles.use_denoising = True
 scene.render.film_transparent = True
-scene.view_settings.exposure = 0.35
+scene.view_settings.exposure = 0.05
 scene.render.use_persistent_data = True
 prefs = bpy.context.preferences.addons["cycles"].preferences
 for kind in ("OPTIX", "CUDA", "HIP"):

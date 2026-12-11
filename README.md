@@ -13,3 +13,7 @@ Animations: `blender -b --python blender/render.py` (Blender 5.3 with the MPFB a
 
 Product data: [Open Food Facts](https://world.openfoodfacts.org) (ODbL).
 General information, not medical advice.
+
+## Offline product list
+
+`public/sa-products.json` is extracted from [Open Food Facts](https://openfoodfacts.org) and is available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/). Rebuild it with `scripts/sa-products.mjs`.

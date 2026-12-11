@@ -4,6 +4,7 @@ import { DecodeHintType } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore } from './lookup.js'
+import { saProducts, find as findSaved, searchList } from './offline.js'
 import { swap } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
@@ -73,7 +74,8 @@ function NameSearch({ onPick }) {
     e.preventDefault()
     setBusy('Searching…')
     try {
-      setResults(await search(words))
+      const local = searchList(await saProducts(), words)
+      setResults(local.length ? local : await search(words))
       setBusy('')
     } catch {
       setBusy('Could not search. Check your signal and try again in a minute.')
@@ -152,7 +154,7 @@ function Product({ code, found, data, update, onDone, offline }) {
           {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
         </select></label>
       )}
-      {!offline && (!found || found.kcal === '') && (
+      {(!found || found.kcal === '') && (
         <NameSearch onPick={(r) => { setName(r.name); setKcal(r.kcal); setP(r.p); setPack(r.pack); setGrams(r.serving) }} />
       )}
       {!found && !offline && !inStore(code) && <p className="hint"><a href={`https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`} target="_blank" rel="noreferrer">Add it to Open Food Facts</a> so it scans for everyone.</p>}
@@ -199,6 +201,8 @@ export default function Scan({ data, update }) {
     const saved = data.products[cacheKey(code)]
     if (saved) return setItem({ code, found: saved })
     setStatus('Looking it up…')
+    const listed = !inStore(code) && findSaved(await saProducts(), code)
+    if (listed) { setStatus(''); return setItem({ code, found: listed }) }
     try {
       setItem({ code, found: await lookup(code) })
     } catch {
@@ -230,7 +234,7 @@ export default function Scan({ data, update }) {
             <input aria-label="Barcode number" inputMode="numeric" pattern="\d{6,14}" required placeholder="Or type the barcode" value={manual} onChange={(e) => setManual(e.target.value.trim())} />
             <button>Look up</button>
           </form>
-          <p className="hint">Product data from Open Food Facts and USDA FoodData Central. Fresh veg and loose items: add them on the Today tab.</p>
+          <p className="hint">South African products work with no signal. Data from Open Food Facts (ODbL) and USDA FoodData Central. Fresh veg and loose items: add them on the Today tab.</p>
         </section>
       )}
     </>
