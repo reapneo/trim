@@ -5,8 +5,10 @@ import { EMPTY, isBackup } from './store.js'
 import { addLog } from './Today.jsx'
 import { share } from './Shop.jsx'
 
+const yearsAgo = (n) => `${today().slice(0, 4) - n}${today().slice(4)}`
+
 export function ProfileForm({ data, update, onSaved }) {
-  const [f, setF] = useState(data.profile || { sex: 'female', age: '', height: '', weight: '', goal: '', pregnant: false })
+  const [f, setF] = useState(data.profile || { sex: 'female', dob: '', height: '', weight: '', goal: '', pregnant: false })
   const field = (key, label, min, max) => (
     <label>
       {label}
@@ -15,7 +17,8 @@ export function ProfileForm({ data, update, onSaved }) {
   )
   const save = (e) => {
     e.preventDefault()
-    const profile = { ...f, age: +f.age, height: +f.height, weight: +f.weight, goal: +f.goal }
+    const { age, ...rest } = f // replaced by dob
+    const profile = { ...rest, height: +f.height, weight: +f.weight, goal: +f.goal }
     update((d) => ({
       profile,
       start: d.start || today(),
@@ -26,7 +29,7 @@ export function ProfileForm({ data, update, onSaved }) {
   return (
     <form onSubmit={save}>
       <label>Sex<select value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}><option value="female">Female</option><option value="male">Male</option></select></label>
-      {field('age', 'Age', 13, 100)}
+      <label>Date of birth<input type="date" required min={yearsAgo(100)} max={yearsAgo(13)} value={f.dob || ''} onChange={(e) => setF({ ...f, dob: e.target.value })} /></label>
       {field('height', 'Height (cm)', 120, 230)}
       {field('weight', 'Weight (kg)', 30, 350)}
       {field('goal', 'Goal weight (kg)', 30, 300)}
@@ -87,6 +90,7 @@ export default function Plan({ data, update, goals }) {
   return (
     <>
       <h1>My plan</h1>
+      {!data.profile.dob && <p className="note">Add your date of birth under Settings, “Edit my details”, so your age stays up to date.</p>}
       <section>
         <p><b>{goals.kcal}</b> kcal and <b>{goals.protein}</b> g protein a day.</p>
         {goals.losing

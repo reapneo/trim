@@ -19,9 +19,12 @@ export function stalled(weights) {
   return !!old && old.kg - last.kg < 0.2
 }
 
+export const ageFrom = (dob, now = today()) => now.slice(0, 4) - dob.slice(0, 4) - (now.slice(5) < dob.slice(5))
+
 // Mifflin-St Jeor. Floors and the underweight / under-18 / pregnancy guards are safety limits, do not remove.
 export function targets(profile, weights = []) {
-  const { sex, age, height, goal, pregnant } = profile
+  const { sex, height, goal, pregnant } = profile
+  const age = profile.dob ? ageFrom(profile.dob) : profile.age // profiles saved before date of birth only have age
   const kg = weights.at(-1)?.kg ?? profile.weight
   const bmr = 10 * kg + 6.25 * height - 5 * age + (sex === 'male' ? 5 : -161)
   const tdee = bmr * 1.375

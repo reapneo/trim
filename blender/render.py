@@ -126,7 +126,7 @@ def V(*a):
     return Vector(a).normalized()
 
 
-STAND = dict(pitch=0, ua=(0.18, 0, -1), la=(0.1, -0.08, -1), th=(0.03, 0, -1), ca=(0, 0.02, -1), ft=(0.1, -0.8, -0.55))
+STAND = dict(pitch=0, ua=(0.18, 0, -1), la=(0.1, -0.08, -1), th=(0.03, 0, -1), ca=(0, 0.02, -1), ft=tuple((rig.data.bones["foot_l"].tail_local - rig.data.bones["foot_l"].head_local).normalized()))
 PART = {"ua": "upperarm", "la": "lowerarm", "th": "thigh", "ca": "calf", "ft": "foot"}
 
 
@@ -183,19 +183,71 @@ def evaluated_points():
 def place(p, anchor):
     """Pose, drop onto the floor and keep the anchor bones from sliding."""
     apply(p)
-    zmin = min(v.z for v in evaluated_points())
+    sub.show_viewport = True  # ground on the smoothed skin that gets rendered, it sits slightly inside the base mesh
+    bpy.context.view_layer.update()
+    zmin = min(v.z for v in evaluated_points()) + 0.004  # sink 4 mm so contacts do not read as hovering
+    sub.show_viewport = False
+    bpy.context.view_layer.update()
     pts = [rig.pose.bones[n].tail for n in anchor]
     c = sum(pts, Vector()) / len(pts)
     rig.location = (-c.x, -c.y, -zmin + p[2])
     bpy.context.view_layer.update()
 
 
+BONE_NAMES = {g.index: g.name for g in body.vertex_groups if g.name in bones}
+
+
+def lows():
+    """Lowest point (m) of each body part in the current pose."""
+    ev = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    low = {}
+    for v in ev.data.vertices:
+        w = [(g.weight, BONE_NAMES[g.group]) for g in v.groups if g.group in BONE_NAMES]
+        if not w:
+            continue
+        bone, z = max(w)[1], v.co.z
+        for part, prefixes in PARTS.items():
+            if bone.startswith(prefixes):
+                low[part] = min(low.get(part, 9), z)
+    return low
+
+
+PARTS = {"hands": ("hand", "index", "middle", "ring", "pinky", "thumb"), "forearms": ("lowerarm",),
+         "feet": ("foot", "ball"), "knees": ("thigh", "calf"), "shoulders": ("clavicle", "spine_02", "spine_03", "neck", "head")}
+
+
+def tilt(p, deg):
+    pitch, dirs, hop = p
+    rot = Matrix.Rotation(math.radians(deg), 3, "X")
+    torso = ("spine", "neck", "head")
+    return pitch + deg, {k: rot @ v if k.startswith(torso) else v for k, v in dirs.items()}, hop
+
+
+def level(p, contact):
+    """Tilt the torso until both contact parts rest on the floor (secant solve)."""
+    if not contact:
+        return p
+    def gap(deg):
+        apply(tilt(p, deg))
+        low = lows()
+        return low[contact[0]] - low[contact[1]]
+    d0, d1 = 0.0, 4.0
+    g0, g1 = gap(d0), gap(d1)
+    for _ in range(8):
+        if abs(g1) < 0.004 or g1 == g0:
+            break
+        d0, d1, g0 = d1, max(-40, min(40, d1 - g1 * (d1 - d0) / (g1 - g0))), g1
+        g1 = gap(d1)
+    assert abs(g1) < 0.015, f"{contact} still {g1 * 100:.1f} cm apart"
+    return tilt(p, d1)
+
+
 # ---------- exercises ----------
 FEET, HIPS, HANDS = ("foot_l", "foot_r"), ("thigh_l", "thigh_r"), ("hand_l", "hand_r")
-flat = (0.12, -0.8, -0.5)
+flat = STAND["ft"]
 
 jA = pose()
-jB = pose(ua=(1, 0, 0.05), la=(1, 0, 0.1), th=(0.18, 0, -1), ca=(0.16, 0, -1), hop=0.07)
+jB = pose(ua=(1, 0, 0.05), la=(1, 0, 0.1), th=(0.18, 0, -1), ca=(0.16, 0, -1), hop=0.02)
 jC = pose(ua=(0.4, 0, 1), la=(-0.15, 0, 1), th=(0.3, 0, -1), ca=(0.28, 0, -1))
 
 sA = pose(ua=(0.15, -0.15, -1))
@@ -206,9 +258,9 @@ knee = dict(ca=(0, 0.55, 0.83), ft=(0, 0.6, 0.8), hd=palm)
 uA = pose(pitch=66, ua=(0.14, 0, -1), la=(0.04, -0.05, -1), th=(0.04, 0.85, -0.52), **knee)
 uB = pose(pitch=84, ua=(0.55, 0.75, -0.3), la=(-0.12, -0.35, -0.93), th=(0.04, 0.99, -0.14), **knee)
 
-lie = dict(ua=(0.28, -1, -0.02), la=(0.12, -1, -0.02))
-bA = pose(pitch=-90, th=(0.1, -0.68, 0.73), ca=(0, -0.25, -0.97), ft=(0.05, -1, -0.1), **lie)
-bB = pose(pitch=-114, th=(0.1, -0.95, 0.3), ca=(0, -0.05, -1), ft=(0.05, -1, -0.1), spine=(0, 0.9, -0.42), **lie)
+lie = dict(ua=(0.28, -1, -0.24), la=(0.12, -1, 0.07))
+bA = pose(pitch=-90, th=(0.1, -0.68, 0.73), ca=(0, -0.25, -0.97), ft=flat, **lie)
+bB = pose(pitch=-114, th=(0.1, -0.95, 0.3), ca=(0, -0.05, -1), ft=flat, spine=(0, 0.9, -0.42), **{**lie, "ua": (0.28, -1, -0.65)})
 
 tuck = dict(th=(0.1, 0.05, 1), ca=(0, -1, 0), ft=(0, -0.5, 0.8), ua=(0.1, 0, 1), la=(0.02, 0, 1))
 dA = pose(pitch=-90, **tuck)
@@ -219,26 +271,26 @@ flatback = dict(spine=(0, 1, 0), ft=(0, -0.5, 0.8), **lie)
 rA = pose(pitch=-90, th=(0.08, -0.15, 1), ca=(0, -1, -0.15), **flatback)
 rB = pose(pitch=-128, th=(0.08, 0.62, 0.78), ca=(0, -0.55, 0.45), **flatback)
 
-fore = dict(ua=(0.08, 0.04, -1), la=(-0.08, -1, -0.02), ft=(0, -0.1, -1))
+fore = dict(ua=(0.08, 0.04, -1), la=(-0.08, -1, -0.02), ft=(0, -0.1, -1), hd=(0, -1, 0.26))
 pA = pose(pitch=79, th=(0.04, 0.982, -0.19), ca=(0, 0.982, -0.19), **fore)
 pB = pose(pitch=81, th=(0.04, 0.99, -0.155), ca=(0, 0.99, -0.155), **fore)
 
 hands = dict(ua=(0.12, 0.02, -1), la=(0.02, -0.04, -1), ft=(0, -0.1, -1), hd=palm)
-back, tucked = ((0.05, 0.9, -0.44), (0, 0.9, -0.44)), ((0.08, -0.45, -0.89), (0, 0.92, -0.4))
+back, tucked = ((0.05, 0.9, -0.44), (0, 0.9, -0.44)), ((0.08, -0.45, -0.89), (0, 0.99, -0.12))
 mA = pose(pitch=72, th_l=tucked[0], ca_l=tucked[1], th_r=back[0], ca_r=back[1], **hands)
 mM = pose(pitch=72, th=back[0], ca=back[1], **hands)
 mB = pose(pitch=72, th_r=tucked[0], ca_r=tucked[1], th_l=back[0], ca_l=back[1], **hands)
 
-# id: (keyframe loop, frames per step, anchor bones, camera azimuth in degrees from the front, elevation)
+# id: (keyframe loop, frames per step, anchor bones, parts that must both touch the floor, camera azimuth from the front, elevation)
 EXERCISES = {
-    "jacks": ([jA, jB, jC, jB], 6, HIPS, 18, 8),
-    "squat": ([sA, sB], 20, FEET, 55, 10),
-    "pushup": ([uA, uB], 20, HANDS, 78, 12),
-    "bridge": ([bA, bB], 20, FEET, 80, 14),
-    "deadbug": ([dA, dB, dA, dC], 16, HIPS, 68, 28),
-    "revcrunch": ([rA, rB], 20, HIPS, 80, 16),
-    "plank": ([pA, pB], 24, HANDS, 76, 10),
-    "climber": ([mA, mM, mB, mM], 6, HANDS, 74, 12),
+    "jacks": ([jA, jB, jC, jB], 6, HIPS, None, 18, 8),
+    "squat": ([sA, sB], 20, FEET, None, 55, 10),
+    "pushup": ([uA, uB], 20, HANDS, ("hands", "knees"), 78, 12),
+    "bridge": ([bA, bB], 20, FEET, ("shoulders", "feet"), 80, 14),
+    "deadbug": ([dA, dB, dA, dC], 16, HIPS, None, 68, 28),
+    "revcrunch": ([rA, rB], 20, HIPS, None, 80, 16),
+    "plank": ([pA, pB], 24, HANDS, ("forearms", "feet"), 76, 10),
+    "climber": ([mA, mM, mB, mM], 6, HANDS, ("hands", "feet"), 74, 12),
 }
 
 # ---------- studio ----------
@@ -271,9 +323,10 @@ bg.inputs["Color"].default_value = (0.72, 0.74, 0.8, 1)
 bg.inputs["Strength"].default_value = 0.75
 bpy.ops.mesh.primitive_plane_add(size=60)
 bpy.context.object.is_shadow_catcher = True
-for rot, power, color in [((48, 0, 35), 2.6, (1, 0.95, 0.9)), ((60, 0, -70), 1.0, (0.85, 0.9, 1)), ((-50, 0, 160), 1.6, (1, 1, 1))]:
+for rot, power, color in [((16, 0, 25), 2.6, (1, 0.95, 0.9)), ((60, 0, -70), 1.0, (0.85, 0.9, 1)), ((-50, 0, 160), 1.6, (1, 1, 1))]:
     light = bpy.data.lights.new("sun", "SUN")
-    light.energy, light.color, light.angle = power, color, math.radians(12)
+    light.energy, light.color, light.angle = power, color, math.radians(22)
+    light.use_shadow = rot == (16, 0, 25)
     o = bpy.data.objects.new("sun", light)
     o.rotation_euler = [math.radians(a) for a in rot]
     scene.collection.objects.link(o)
@@ -299,13 +352,14 @@ def frame_camera(points, az, el):
 smooth = lambda t: t * t * (3 - 2 * t)
 only = [a for a in sys.argv[sys.argv.index("--") + 1:] if a != "test"] if "--" in sys.argv else []
 os.makedirs(OUT, exist_ok=True)
-for ex, (loop, n, anchor, az, el) in EXERCISES.items():
+for ex, (loop, n, anchor, contact, az, el) in EXERCISES.items():
     if only and ex not in only:
         continue
     if TEST:
         frames = loop
     else:
         frames = [mix(loop[i], loop[(i + 1) % len(loop)], smooth(f / n)) for i in range(len(loop)) for f in range(n)]
+    frames = [level(p, contact) for p in frames]
     points = []
     for p in frames:
         place(p, anchor)

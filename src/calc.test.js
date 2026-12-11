@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { targets, stalled, planKcal, shoppingList, streak, week } from './calc.js'
+import { targets, stalled, planKcal, shoppingList, streak, week, ageFrom } from './calc.js'
 import { PLAN } from './data.js'
 import { nutrition } from './calc.js'
 
@@ -33,6 +33,12 @@ test('meal plan days are sensible', () => {
     assert.ok(p > 70, `protein ${p}`)
   }
   assert.ok(shoppingList(1).find((i) => i.id === 'eggs').amount.endsWith('eggs'))
+})
+
+test('age follows the birthday', () => {
+  assert.equal(ageFrom('1990-06-15', '2026-06-14'), 35)
+  assert.equal(ageFrom('1990-06-15', '2026-06-15'), 36)
+  assert.equal(targets({ ...woman, age: 30, dob: '2015-01-01' }).losing, false) // date of birth wins over old age
 })
 
 test('dates', () => {
