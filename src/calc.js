@@ -73,3 +73,19 @@ export function streak(days, now = today()) {
   while (days[d.toLocaleDateString('en-CA')]) { n++; d.setDate(d.getDate() - 1) }
   return n
 }
+
+// Last 7 days (today included): average kcal on the days anything was logged, and how many of those days were within the goal.
+export function weekStats(log, goal, now = today()) {
+  const from = new Date(Date.parse(now) - 6 * DAY).toISOString().slice(0, 10)
+  const byDay = {}
+  for (const e of log) if (e.date >= from && e.date <= now) byDay[e.date] = (byDay[e.date] || 0) + e.kcal
+  const totals = Object.values(byDay)
+  return { days: totals.length, avg: totals.length ? Math.round(totals.reduce((a, b) => a + b, 0) / totals.length) : 0, onTarget: totals.filter((t) => t <= goal).length }
+}
+
+// The foods logged most often, newest name wins, for one-tap re-adding.
+export function recents(log, limit = 5) {
+  const seen = new Map()
+  for (const e of [...log].reverse()) if (!seen.has(e.name)) seen.set(e.name, e)
+  return [...seen.values()].slice(0, limit)
+}

@@ -55,3 +55,11 @@ test('back-friendly routine', () => {
   const mouth = ['slide', 'suction', 'backdown', 'aah'].map((x) => `mouth-${x}`)
   for (const id of [...EXERCISES.map((e) => e.id), ...mouth]) assert.ok(existsSync(`public/anim/${id}.webp`), id)
 })
+
+import { weekStats, recents } from './calc.js'
+
+test('week stats and recents', () => {
+  const log = [{ date: '2025-12-01', name: 'Old', kcal: 9, p: 0 }, { date: '2026-01-09', name: 'A', kcal: 2500, p: 1 }, { date: '2026-01-10', name: 'A', kcal: 500, p: 1 }, { date: '2026-01-10', name: 'B', kcal: 600, p: 1 }]
+  assert.deepEqual(weekStats(log, 1800, '2026-01-10'), { days: 2, avg: 1800, onTarget: 1 })
+  assert.deepEqual(recents(log, 2).map((e) => e.name), ['B', 'A'])
+})

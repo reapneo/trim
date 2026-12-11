@@ -217,6 +217,12 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
       <label>Amount in the pack (g or ml)<input type="number" inputMode="numeric" min="1" max="20000" value={pack} onChange={(e) => setPack(e.target.value)} /></label>
       <button onClick={have}>🏠 I have it at home</button>
       <button onClick={bought}>🛒 I bought it</button>
+      <div className="row">
+        {[['½ pack', 0.5], ['1 serving', 0], ['Whole pack', 1]].map(([t, f]) => {
+          const g = f ? Math.round(Number(pack) * f) : Number(found?.serving) || 100
+          return g > 0 && <button key={t} type="button" className="plain" onClick={() => setGrams(g)}>{t} ({g} g)</button>
+        })}
+      </div>
       <label>Grams eaten<input type="number" inputMode="numeric" min="1" max="3000" value={grams} onChange={(e) => setGrams(e.target.value)} /></label>
       <button onClick={ate} disabled={!canEat}>🍽 I ate it</button>
       <button className="plain" onClick={() => onDone('')}>Cancel</button>

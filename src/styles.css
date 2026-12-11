@@ -43,3 +43,11 @@ summary { min-height: 44px; display: flex; align-items: center; font-weight: 600
 .tag.healthy { background: #d9f2dd; color: #1b5e20; }
 .tag.okay { background: #eceff1; color: #37474f; }
 .tag.unhealthy { background: #fde0dc; color: #b71c1c; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #14161f; --card: #1f2230; --text: #eceef5; --muted: #a3a8ba; }
+  input, select { background: #2a2e3f; border-color: #3d4258; }
+  .note { background: #3d3418; }
+  .tag.healthy { background: #1b3a21; color: #a5e0ac; }
+  .tag.okay { background: #2f3640; color: #cfd8dc; }
+  .tag.unhealthy { background: #4a1f1b; color: #ffb4a9; }
+}

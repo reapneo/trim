@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FOODS } from './data.js'
-import { today, nutrition, streak } from './calc.js'
+import { today, nutrition, streak, weekStats, recents } from './calc.js'
 
 export const addLog = (update, name, kcal, p) =>
   update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), name, kcal: Math.round(kcal), p: Math.round(p) }] }))
@@ -22,11 +22,21 @@ export default function Today({ data, update, goals }) {
   const [food, setFood] = useState('eggs')
   const [grams, setGrams] = useState(100)
   const [kg, setKg] = useState('')
+  const [cm, setCm] = useState('')
+  const [quick, setQuick] = useState('')
   const date = today()
   const entries = data.log.filter((e) => e.date === date)
   const eaten = entries.reduce((t, e) => ({ kcal: t.kcal + e.kcal, p: t.p + e.p }), { kcal: 0, p: 0 })
   const done = data.habits[date] || {}
   const n = streak(data.days)
+  const left = goals.kcal - eaten.kcal
+  const week = weekStats(data.log, goals.kcal)
+  const glasses = data.water[date] || 0
+  const lastWeigh = data.weights.at(-1)
+  const weighDue = !lastWeigh || (Date.parse(date) - Date.parse(lastWeigh.date)) / 864e5 >= 7
+  const lost = data.weights.length > 1 ? data.weights[0].kg - lastWeigh.kg : 0
+  const waistNow = data.waist.at(-1)
+  const waistChange = data.waist.length > 1 ? waistNow.cm - data.waist[0].cm : 0
 
   const toggle = (h) =>
     update((d) => {
@@ -55,6 +65,8 @@ export default function Today({ data, update, goals }) {
       <section>
         <Bar label="Calories" value={eaten.kcal} max={goals.kcal} unit="kcal" over />
         <Bar label="Protein" value={eaten.p} max={goals.protein} unit="g" />
+        <p className="hint">{left >= 0 ? `${Math.round(left)} kcal left today` : `${Math.round(-left)} kcal over today`}</p>
+        <p className="hint">{week.days ? `Last 7 days: ${week.avg} kcal a day, within your goal on ${week.onTarget} of ${week.days} days logged.` : 'Log your food to see your 7-day average.'}</p>
         {goals.isStalled && <p className="note">Weight has not moved in 2 weeks, so your target was lowered a little. Check you are logging oil, drinks and snacks.</p>}
       </section>
 
@@ -69,6 +81,15 @@ export default function Today({ data, update, goals }) {
       </section>
 
       <section>
+        <h2>Water <small>{glasses} of 8 glasses</small></h2>
+        <progress value={glasses} max={8} />
+        <div className="row">
+          <button onClick={() => update((d) => ({ water: { ...d.water, [date]: (d.water[date] || 0) + 1 } }))}>+ Glass</button>
+          <button className="plain" disabled={!glasses} onClick={() => update((d) => ({ water: { ...d.water, [date]: Math.max(0, (d.water[date] || 0) - 1) } }))}>Undo</button>
+        </div>
+      </section>
+
+      <section>
         <h2>Food</h2>
         <form onSubmit={addFood} className="row">
           <select aria-label="Food" value={food} onChange={(e) => setFood(e.target.value)}>
@@ -77,6 +98,12 @@ export default function Today({ data, update, goals }) {
           <input aria-label="Grams" type="number" inputMode="numeric" min="1" max="3000" required value={grams} onChange={(e) => setGrams(e.target.value)} />
           <button>Add</button>
         </form>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); addLog(update, 'Quick add', Number(quick), 0); setQuick('') }}>
+          <input aria-label="Calories to add" type="number" inputMode="numeric" min="1" max="5000" required placeholder="Just calories, e.g. 250" value={quick} onChange={(e) => setQuick(e.target.value)} />
+          <button>Quick add</button>
+        </form>
+        {recents(data.log).length > 0 && <p className="hint">Eat again:</p>}
+        {recents(data.log).map((r) => <button key={r.name} className="plain" onClick={() => addLog(update, r.name, r.kcal, r.p)}>+ {r.name} ({r.kcal} kcal)</button>)}
         {entries.map((e) => (
           <div key={e.id} className="item">
             <span>{e.name}<small>{e.kcal} kcal · {e.p} g protein</small></span>
@@ -88,9 +115,20 @@ export default function Today({ data, update, goals }) {
 
       <section>
         <h2>Weigh-in</h2>
+        {weighDue && <p className="note">Weigh-in due: it has been a week or more.</p>}
+        {lost > 0 && <p>Lost so far: <b>{lost.toFixed(1)} kg</b></p>}
         <p className="hint">Same time each morning, once or twice a week is enough.</p>
         <form onSubmit={weigh} className="row">
           <input aria-label="Weight in kg" type="number" inputMode="decimal" step="0.1" min="30" max="350" required placeholder={`${goals.kg} kg`} value={kg} onChange={(e) => setKg(e.target.value)} />
+          <button>Save</button>
+        </form>
+      </section>
+      <section>
+        <h2>Waist</h2>
+        {waistNow && <p>Now <b>{waistNow.cm} cm</b>{waistChange !== 0 && <> ({waistChange < 0 ? '' : '+'}{waistChange.toFixed(1)} cm since the start)</>}</p>}
+        <p className="hint">Measure at your belly button, once a week. It shows belly fat loss even when the scale stalls.</p>
+        <form className="row" onSubmit={(e) => { e.preventDefault(); update((d) => ({ waist: [...d.waist.filter((w) => w.date !== date), { date, cm: Number(cm) }] })); setCm('') }}>
+          <input aria-label="Waist in cm" type="number" inputMode="decimal" step="0.1" min="40" max="250" required placeholder="cm" value={cm} onChange={(e) => setCm(e.target.value)} />
           <button>Save</button>
         </form>
       </section>
