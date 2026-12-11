@@ -236,7 +236,8 @@ def place(p, anchor):
     for m in SUBSURFS:
         m.show_viewport = False
     bpy.context.view_layer.update()
-    pts = [rig.pose.bones[n].tail for n in anchor]
+    # thigh heads are the hip joints; their tails are the knees, which move and would drag the body along the floor
+    pts = [rig.pose.bones[n].head if n.startswith("thigh") else rig.pose.bones[n].tail for n in anchor]
     c = sum(pts, Vector()) / len(pts)
     rig.location = (-c.x, -c.y, -zmin + p[2])
     bpy.context.view_layer.update()
@@ -300,7 +301,7 @@ jA = pose()
 jB = pose(ua=(1, 0, 0.05), la=(1, 0, 0.1), th=(0.18, 0, -1), ca=(0.16, 0, -1), hop=0.02)
 jC = pose(ua=(0.4, 0, 1), la=(-0.15, 0, 1), th=(0.3, 0, -1), ca=(0.28, 0, -1))
 
-sA = pose(ua=(0.15, -0.15, -1))
+sA = pose(ua=(0.15, -0.15, -1), th=(0.13, 0, -1), ca=(0.12, 0.02, -1))  # feet as wide as in sB, they stay planted
 sB = pose(pitch=34, ua=(0.05, -1, -0.1), la=(-0.15, -1, 0.15), th=(0.3, -1, -0.08), ca=(-0.02, 0.5, -0.87), ft=flat)
 
 palm = (0, -1, -0.12)
@@ -344,7 +345,7 @@ gC = pose(**four, ua_l=reach, la_l=reach, hd_l=None, th_r=kick, ca_r=kick, ft_r=
 
 # id: (keyframe loop, frames per step, anchor bones, parts that must both touch the floor, camera azimuth from the front, elevation)
 EXERCISES = {
-    "jacks": ([jA, jB, jC, jB], 6, HIPS, None, 18, 8),
+    "jacks": ([jA, jB, jC, jB], 6, HIPS, None, 18, 8),  # airborne between feet-together and feet-apart, see HOPS
     "march": ([wA, wL, wA, wR], 10, HIPS, None, 40, 8),
     "birddog": ([gA, gB, gA, gC], 18, HIPS, ("hands", "knees"), 74, 14),
     "squat": ([sA, sB], 20, FEET, None, 55, 10),
@@ -355,6 +356,24 @@ EXERCISES = {
     "plank": ([pA, pB], 24, HANDS, ("forearms", "feet"), 76, 10),
     "climber": ([mA, mM, mB, mM], 6, HANDS, ("hands", "feet"), 74, 12),
 }
+
+HOPS = {"jacks": (0.11, 12)}  # (jump height in m, frames per jump)
+STEPS = {"climber": "lrrl"}  # which leg travels in each keyframe step; it is picked up instead of dragged
+
+
+def animate(ex, loop, n):
+    frames = [mix(loop[i], loop[(i + 1) % len(loop)], smooth(f / n)) for i in range(len(loop)) for f in range(n)]
+    for i, (_, dirs, _) in enumerate(frames):
+        if ex in STEPS:
+            s, up = STEPS[ex][i // n], math.sin(math.pi * (i % n) / n)
+            dirs[f"calf_{s}"] = (dirs[f"calf_{s}"] + Vector((0, 0, 0.6 * up))).normalized()
+    if ex in HOPS:
+        height, period = HOPS[ex]
+        frames = [(p, d, height * math.sin(math.pi * (i % period) / period)) for i, (p, d, _) in enumerate(frames)]
+    return frames
+
+
+smooth = lambda t: t * t * (3 - 2 * t)
 
 # ---------- studio ----------
 scene = bpy.context.scene
@@ -413,7 +432,6 @@ def frame_camera(points, az, el):
     cam.location, cam.rotation_euler = centre + toward_cam * dist, rot.to_euler()
 
 
-smooth = lambda t: t * t * (3 - 2 * t)
 only = [a for a in sys.argv[sys.argv.index("--") + 1:] if a != "test"] if "--" in sys.argv else []
 os.makedirs(OUT, exist_ok=True)
 for ex, (loop, n, anchor, contact, az, el) in EXERCISES.items():
@@ -422,7 +440,7 @@ for ex, (loop, n, anchor, contact, az, el) in EXERCISES.items():
     if TEST:
         frames = loop
     else:
-        frames = [mix(loop[i], loop[(i + 1) % len(loop)], smooth(f / n)) for i in range(len(loop)) for f in range(n)]
+        frames = animate(ex, loop, n)
     highlight(MUSCLES[ex])
     frames = [level(p, contact) for p in frames]
     points = []

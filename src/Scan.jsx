@@ -26,6 +26,12 @@ async function readPhoto(file) {
 function Camera({ onCode }) {
   const video = useRef(null)
   const [error, setError] = useState('')
+  const [track, setTrack] = useState(null)
+  const [zoom, setZoom] = useState(null)
+  const [light, setLight] = useState(false)
+  const caps = track?.getCapabilities?.() || {}
+  // zooming lets the item stay further away: sharper focus and less bend on round tins and bottles
+  const tune = (constraint) => track.applyConstraints({ advanced: [constraint] }).catch(() => {})
   useEffect(() => {
     let controls, closed
     const reader = newReader()
@@ -33,11 +39,30 @@ function Camera({ onCode }) {
       .decodeFromConstraints({ video: VIDEO }, video.current, (result, _, c) => {
         if (result && !closed) { closed = true; c.stop(); onCode(result.getText()) }
       })
-      .then((c) => { controls = c; if (closed) c.stop() })
+      .then((c) => {
+        controls = c
+        if (closed) return c.stop()
+        const t = video.current.srcObject?.getVideoTracks()[0]
+        const range = t?.getCapabilities?.().zoom
+        if (range) {
+          const start = Math.min(2, range.max)
+          t.applyConstraints({ advanced: [{ zoom: start }] }).catch(() => {})
+          setZoom(start)
+        }
+        setTrack(t)
+      })
       .catch(() => setError('Camera not available. Allow camera access, or type the number under the barcode.'))
     return () => { closed = true; controls?.stop() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  return error ? <p className="note">{error}</p> : <video ref={video} playsInline muted aria-label="Barcode camera" />
+  if (error) return <p className="note">{error}</p>
+  return (
+    <>
+      <video ref={video} playsInline muted aria-label="Barcode camera" />
+      {zoom !== null && <label>Zoom<input type="range" min={caps.zoom.min} max={Math.min(5, caps.zoom.max)} step="0.1" value={zoom} onChange={(e) => { setZoom(+e.target.value); tune({ zoom: +e.target.value }) }} /></label>}
+      {caps.torch && <button onClick={() => { setLight(!light); tune({ torch: !light }) }}>{light ? 'Light off' : '🔦 Light on'}</button>}
+      <p className="hint">Round tin or bottle: hold it lying down so the bars run flat, about 20 cm away. Tilt it a little if there is glare.</p>
+    </>
+  )
 }
 
 function Product({ code, found, data, update, onDone, offline }) {
