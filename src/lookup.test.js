@@ -1,11 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseProduct, parseUsda } from './lookup.js'
+import { parseProduct, parseUsda, cacheKey } from './lookup.js'
+
+test('weighed items are remembered whatever the price', () => {
+  assert.equal(cacheKey('2012345004990'), cacheKey('2012345012997'))
+  assert.equal(cacheKey('6001205051778'), '6001205051778')
+  assert.equal(cacheKey('20123451'), '20123451') // short shop codes are whole product numbers
+})
 
 test('keeps products that lack kcal', () => {
   assert.equal(parseProduct({ product: { product_name: 'A', nutriments: { 'energy-kj_100g': 418.4 } } }).kcal, 100)
   assert.equal(parseProduct({ product: { product_name_en: 'B' } }).kcal, '')
   assert.equal(parseProduct({ status: 0 }), null)
+})
+
+test('copes with search results and kilojoule mistakes', () => {
+  const p = parseProduct({ product: { product_name: 'Maize meal', brands: ['xx:Iwisa'], nutriments: { 'energy-kcal_100g': 1390 } } })
+  assert.equal(p.name, 'Maize meal · Iwisa')
+  assert.equal(p.kcal, 332)
+  assert.equal(parseProduct({ product: { product_name: 'Plain' } }).name, 'Plain')
 })
 
 test('usda only accepts the exact barcode', () => {

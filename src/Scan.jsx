@@ -3,7 +3,7 @@ import { BrowserMultiFormatReader } from '@zxing/browser'
 import { DecodeHintType } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
-import { lookup } from './lookup.js'
+import { lookup, search, cacheKey, inStore } from './lookup.js'
 import { swap } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
@@ -65,6 +65,38 @@ function Camera({ onCode }) {
   )
 }
 
+function NameSearch({ onPick }) {
+  const [words, setWords] = useState('')
+  const [results, setResults] = useState(null)
+  const [busy, setBusy] = useState('')
+  const run = async (e) => {
+    e.preventDefault()
+    setBusy('Searching…')
+    try {
+      setResults(await search(words))
+      setBusy('')
+    } catch {
+      setBusy('Could not search. Check your signal and try again in a minute.')
+    }
+  }
+  return (
+    <>
+      <form className="row" onSubmit={run}>
+        <input aria-label="Search products by name" placeholder="Search by name, e.g. maize meal" required value={words} onChange={(e) => setWords(e.target.value)} />
+        <button>Search</button>
+      </form>
+      {busy && <p className="hint" role="status">{busy}</p>}
+      {results && !busy && !results.length && <p className="hint">No match. Try fewer words.</p>}
+      {results?.map((r) => (
+        <div key={r.code} className="item">
+          <span>{r.name}<small>{Math.round(r.kcal)} kcal · {r.p} g protein per 100 g</small></span>
+          <button type="button" onClick={() => { onPick(r); setResults(null) }}>Use</button>
+        </div>
+      ))}
+    </>
+  )
+}
+
 function Product({ code, found, data, update, onDone, offline }) {
   const [name, setName] = useState(found?.name || '')
   const [kcal, setKcal] = useState(found?.kcal ?? '')
@@ -77,7 +109,7 @@ function Product({ code, found, data, update, onDone, offline }) {
   const itemId = match ?? (guessFood(name) || data.extra.find((i) => i.name.toLowerCase() === name.toLowerCase())?.id || '')
   const stock = () => ({ id: crypto.randomUUID(), food: FOODS[itemId] ? itemId : '', name: name || `Barcode ${code}`, grams: Number(pack) || null })
 
-  const remember = (d) => (kcal === '' ? d.products : { ...d.products, [code]: { name, kcal: Number(kcal), p: Number(p) || 0, serving: Number(grams) || 100, tags: found?.tags, pack: Number(pack) || '' } })
+  const remember = (d) => (kcal === '' ? d.products : { ...d.products, [cacheKey(code)]: { name, kcal: Number(kcal), p: Number(p) || 0, serving: Number(grams) || 100, tags: found?.tags, pack: Number(pack) || '' } })
 
   const bought = () => {
     update((d) => ({
@@ -111,7 +143,8 @@ function Product({ code, found, data, update, onDone, offline }) {
       <h2>{found ? found.name : 'New product'}</h2>
       <p className="hint">Barcode {code}</p>
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
-      {!found && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
+      {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}
+      {!found && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
       {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Copy it from the label once and the app remembers it.</p>}
       {(!found || found.kcal === '') && (
         <label>No label? Use a similar food<select value="" onChange={(e) => { const f = FOODS[e.target.value]; if (f) { setKcal(f.kcal); setP(f.p); if (!name) setName(f.name); setMatch(e.target.value) } }}>
@@ -119,6 +152,10 @@ function Product({ code, found, data, update, onDone, offline }) {
           {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
         </select></label>
       )}
+      {!offline && (!found || found.kcal === '') && (
+        <NameSearch onPick={(r) => { setName(r.name); setKcal(r.kcal); setP(r.p); setPack(r.pack); setGrams(r.serving) }} />
+      )}
+      {!found && !offline && !inStore(code) && <p className="hint"><a href={`https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`} target="_blank" rel="noreferrer">Add it to Open Food Facts</a> so it scans for everyone.</p>}
       <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="row">
         <label>kcal per 100 g<input type="number" inputMode="decimal" min="0" max="900" value={kcal} onChange={(e) => setKcal(e.target.value)} /></label>
@@ -159,7 +196,8 @@ export default function Scan({ data, update }) {
   const find = async (code) => {
     setCamera(false)
     setItem(null)
-    if (data.products[code]) return setItem({ code, found: data.products[code] })
+    const saved = data.products[cacheKey(code)]
+    if (saved) return setItem({ code, found: saved })
     setStatus('Looking it up…')
     try {
       setItem({ code, found: await lookup(code) })

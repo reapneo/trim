@@ -6,9 +6,10 @@ export function parseProduct(json) {
   if (!name) return null
   const n = p.nutriments || {}
   const kj = n['energy-kj_100g'] ?? n.energy_100g
-  const kcal = n['energy-kcal_100g'] ?? (kj != null ? Math.round(kj / 4.184) : '')
+  let kcal = n['energy-kcal_100g'] ?? (kj != null ? Math.round(kj / 4.184) : '')
+  if (kcal > 900) kcal = Math.round(kcal / 4.184) // pure fat is 900, so this was kilojoules typed in the kcal box
   return {
-    name: [name, p.brands?.split(',')[0]].filter(Boolean).join(' · '),
+    name: [name, [p.brands].flat().join(',').split(',')[0].replace(/^\w\w:/, '')].filter(Boolean).join(' · '),
     kcal,
     p: Number(n.proteins_100g) || 0,
     serving: Number(p.serving_quantity) || 100,
@@ -32,6 +33,11 @@ export function parseUsda(json, code) {
   }
 }
 
+// In-store labels (deli, meat, loose veg): EAN-13 starting with 2, where the later digits are the price or weight.
+export const inStore = (code) => /^2\d{12}$/.test(code)
+// shortcut: assumes the item number is in the first 7 digits; shops differ, so some may need saving twice
+export const cacheKey = (code) => (inStore(code) ? code.slice(0, 7) : code)
+
 async function get(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(8000) })
   if (res.status === 404) return null
@@ -39,7 +45,18 @@ async function get(url) {
   return res.json()
 }
 
+// For a barcode nobody has entered: the same product may be listed under another pack size.
+export async function search(words) {
+  const q = encodeURIComponent(words)
+  const fields = 'code,product_name,brands,nutriments,serving_quantity,categories_tags,product_quantity'
+  // South African products first; that search is often busy, so fall back to the newer worldwide one
+  const json = await get(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=20&tagtype_0=countries&tag_contains_0=contains&tag_0=south-africa&fields=${fields}`)
+    .catch(() => get(`https://search.openfoodfacts.org/search?q=${q}&page_size=20&fields=${fields}`))
+  return (json?.products || json?.hits || []).map((product) => ({ code: product.code, ...parseProduct({ product }) })).filter((p) => p.name && p.kcal !== '')
+}
+
 export async function lookup(code) {
+  if (inStore(code)) return null // the same number means different things in different shops
   const c = encodeURIComponent(code)
   const off = parseProduct(await get(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=product_name,product_name_en,generic_name,brands,nutriments,serving_quantity,categories_tags,product_quantity`))
   if (off && off.kcal !== '') return off
