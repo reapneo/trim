@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { GROUPS, mealPlan, hits, replacement, label } from './avoid.js'
 import { FOODS } from './data.js'
-import { today, nutrition, portion, week } from './calc.js'
+import { today, nutrition, portion, week, weekStats, weeklyRate } from './calc.js'
 import { EMPTY, isBackup } from './store.js'
 import { parseGarmin } from './garmin.js'
 import { addLog } from './Today.jsx'
@@ -156,6 +156,23 @@ export default function Plan({ data, update, goals }) {
         <Chart weights={data.weights} goal={goals.safeGoal} />
         <button onClick={checkIn}>Send weekly check-in to a buddy</button>
         <p className="hint">Having someone who sees your progress and replies is the strongest booster found in app studies.</p>
+      </section>
+
+      <section>
+        <h2>This week</h2>
+        {(() => {
+          const w = weekStats(data.log, goals.kcal)
+          const r = weeklyRate(data.weights)
+          const water = Object.entries(data.water).filter(([d, n]) => d > since && n >= 6).length
+          const walk = Object.entries(data.walk).filter(([d]) => d > since).reduce((t, [, m]) => t + m, 0)
+          return (
+            <>
+              <p>Weight: {r === null ? 'weigh in again to see your trend' : `${r <= 0 ? 'down' : 'up'} ${Math.abs(r).toFixed(1)} kg a week`}</p>
+              <p>Food: {w.days} days logged, average {w.avg} kcal, within goal {w.onTarget} days</p>
+              <p>Workouts: {Object.keys(data.habits).filter((d) => d > since && data.habits[d].workout).length} · Walking: {walk} min · Water goal: {water} days</p>
+            </>
+          )
+        })()}
       </section>
 
       <section>

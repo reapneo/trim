@@ -51,3 +51,4 @@ summary { min-height: 44px; display: flex; align-items: center; font-weight: 600
   .tag.okay { background: #2f3640; color: #cfd8dc; }
   .tag.unhealthy { background: #4a1f1b; color: #ffb4a9; }
 }
+h3 { font-size: 0.95rem; margin: 10px 0 0; }

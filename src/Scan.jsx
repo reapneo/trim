@@ -240,6 +240,7 @@ export default function Scan({ data, update }) {
     setCamera(false)
     setItem(null)
     if (!validBarcode(code)) return setStatus('That number is not a valid barcode, so a digit is probably wrong. Check it against the one printed under the bars.')
+    update((d) => ({ recent: [code, ...d.recent.filter((c) => c !== code)].slice(0, 6) }))
     const saved = !skipSaved && data.products[cacheKey(code)]
     if (saved) return setItem({ code, found: saved })
     setStatus('Looking it up…')
@@ -281,6 +282,7 @@ export default function Scan({ data, update }) {
             <input aria-label="Barcode number" inputMode="numeric" pattern="\d{6,14}" required placeholder="Or type the barcode" value={manual} onChange={(e) => setManual(e.target.value.trim())} />
             <button>Look up</button>
           </form>
+          {data.recent.length > 0 && <p className="hint">Recent: {data.recent.map((c) => <button key={c} type="button" className="plain" onClick={() => find(c)}>{(data.products[cacheKey(c)]?.name || c).slice(0, 18)}</button>)}</p>}
           <p className="hint">South African products work with no signal. Data from Open Food Facts (ODbL) and USDA FoodData Central. Fresh veg and loose items: add them on the Today tab.</p>
         </section>
       )}

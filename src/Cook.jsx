@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
-import { nutrition } from './calc.js'
+import { nutrition, today } from './calc.js'
 import { missing, cook } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { adapt, choices, describe, keeps, label } from './avoid.js'
@@ -14,14 +14,16 @@ export default function Cook({ data, update }) {
   const [food, setFood] = useState('eggs')
   const [grams, setGrams] = useState('')
   const [servings, setServings] = useState(1)
+  const [useBy, setUseBy] = useState('')
   const [ready, setReady] = useState(false)
   const [q, setQ] = useState('')
 
   const add = (e) => {
     e.preventDefault()
     const g = grams === '' ? null : Number(grams) * (food === 'eggs' ? 55 : 1)
-    update((d) => ({ pantry: [{ id: crypto.randomUUID(), food, name: FOODS[food].name, grams: g }, ...d.pantry] }))
+    update((d) => ({ pantry: [{ id: crypto.randomUUID(), food, name: FOODS[food].name, grams: g, useBy: useBy || undefined }, ...d.pantry] }))
     setGrams('')
+    setUseBy('')
   }
 
   const recipes = RECIPES.filter((r) => keeps(r.items, data.avoid)).map((r) => ({ ...r, ...adapt(r.items, data.avoid) })).map((r) => ({ ...r, need: missing(data.pantry, r.items, servings) })).filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) && (!ready || !r.need.length)).sort((a, b) => a.need.length - b.need.length)
@@ -57,9 +59,10 @@ export default function Cook({ data, update }) {
           <input aria-label={food === 'eggs' ? 'Number of eggs' : 'Grams'} type="number" inputMode="numeric" min="1" max="20000" placeholder={food === 'eggs' ? 'eggs' : 'g'} value={grams} onChange={(e) => setGrams(e.target.value)} />
           <button>Add</button>
         </form>
-        {data.pantry.map((i) => (
+        <label>Use by (optional)<input type="date" value={useBy} onChange={(e) => setUseBy(e.target.value)} /></label>
+        {[...data.pantry].sort((a, b) => (a.useBy || '9') .localeCompare(b.useBy || '9')).map((i) => (
           <div key={i.id} className="item">
-            <span>{i.name}<small>{amount(i.food, i.grams)}{i.food ? '' : ' · not used in recipes'}</small></span>
+            <span>{i.name}<small>{amount(i.food, i.grams)}{i.food ? '' : ' · not used in recipes'}{i.useBy && (i.useBy < today() ? ' · ⚠️ past its date' : (Date.parse(i.useBy) - Date.parse(today())) / 864e5 <= 3 ? ` · use soon (${i.useBy})` : ` · use by ${i.useBy}`)}</small></span>
             <button className="plain" aria-label={`Remove ${i.name}`} onClick={() => update((d) => ({ pantry: d.pantry.filter((x) => x.id !== i.id) }))}>✕</button>
           </div>
         ))}

@@ -63,3 +63,15 @@ test('week stats and recents', () => {
   assert.deepEqual(weekStats(log, 1800, '2026-01-10'), { days: 2, avg: 1800, onTarget: 1 })
   assert.deepEqual(recents(log, 2).map((e) => e.name), ['B', 'A'])
 })
+
+import { mealOf, weeklyRate, proteinFix, tipOf } from './calc.js'
+
+test('meal, trend, protein and tip helpers', () => {
+  assert.deepEqual([6, 12, 18, 22].map(mealOf), ['Breakfast', 'Lunch', 'Supper', 'Snack'])
+  assert.equal(weeklyRate([{ date: '2026-01-01', kg: 80 }]), null)
+  assert.equal(weeklyRate([{ date: '2026-01-01', kg: 80 }, { date: '2026-01-15', kg: 79 }]).toFixed(2), '-0.50')
+  assert.equal(proteinFix(3).length, 0)
+  assert.equal(proteinFix(50).length, 3)
+  assert.ok(proteinFix(50)[0].startsWith('200 g'))
+  assert.ok(tipOf('2026-01-01').length > 10)
+})

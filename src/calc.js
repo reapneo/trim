@@ -89,3 +89,26 @@ export function recents(log, limit = 5) {
   for (const e of [...log].reverse()) if (!seen.has(e.name)) seen.set(e.name, e)
   return [...seen.values()].slice(0, limit)
 }
+
+export const MEALS = ['Breakfast', 'Lunch', 'Supper', 'Snack']
+export const mealOf = (hour = new Date().getHours()) => (hour < 10 ? 'Breakfast' : hour < 15 ? 'Lunch' : hour < 20 ? 'Supper' : 'Snack')
+
+// kg per week from the newest weigh-in and the one at least 7 days before it; null until there are two such weigh-ins.
+export function weeklyRate(weights) {
+  const last = weights.at(-1)
+  const old = last && weights.findLast((w) => Date.parse(last.date) - Date.parse(w.date) >= 7 * DAY)
+  return old ? ((last.kg - old.kg) / (Date.parse(last.date) - Date.parse(old.date))) * 7 * DAY : null
+}
+
+// A few lean protein foods and how much of each gives the missing protein.
+export function proteinFix(need) {
+  if (need < 5) return []
+  return Object.values(FOODS)
+    .filter((f) => f.p >= 12 && f.kcal / f.p < 10)
+    .sort((a, b) => a.kcal / a.p - b.kcal / b.p)
+    .slice(0, 3)
+    .map((f) => `${Math.max(10, Math.round(((need / f.p) * 100) / 10) * 10)} g ${f.name.toLowerCase()}`)
+}
+
+const TIPS = ['Drink a glass of water before each meal. It helps you eat less.', 'Protein at every meal keeps hunger down and protects muscle.', 'Sleep under 7 hours makes hunger hormones rise. Protect your sleep.', 'Weigh at the same time, once or twice a week. Ignore day-to-day swings.', 'Cooking oil is 9 kcal a gram. Measure it, do not pour it.', 'Liquid calories are easy to forget. Log every drink.', 'A 10 minute walk after a meal helps your blood sugar.', 'Plan tomorrow\u2019s meals tonight. Planned days go better.', 'Eat slowly. It takes about 20 minutes to feel full.', 'One bad meal changes nothing. Just log the next one.', 'Keep the foods you trigger on out of the house.', 'Strength moves keep muscle while you lose fat.']
+export const tipOf = (date = today()) => TIPS[Math.floor(Date.parse(date) / DAY) % TIPS.length]

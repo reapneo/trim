@@ -1,11 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
-import { today, nutrition, streak, weekStats, recents } from './calc.js'
+import { today, nutrition, streak, weekStats, recents, mealOf, MEALS, weeklyRate, proteinFix, tipOf } from './calc.js'
 
-export const addLog = (update, name, kcal, p) =>
-  update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), name, kcal: Math.round(kcal), p: Math.round(p) }] }))
+export const addLog = (update, name, kcal, p, meal = mealOf()) =>
+  update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), meal, name, kcal: Math.round(kcal), p: Math.round(p) }] }))
 
 const HABITS = ['Logged everything I ate', 'Walked 30+ min / 8 000 steps', 'Protein at every meal', '2 litres of water', 'Slept 7+ hours']
+
+function useOnline() {
+  const [on, setOn] = useState(navigator.onLine)
+  useEffect(() => {
+    const f = () => setOn(navigator.onLine)
+    addEventListener('online', f)
+    addEventListener('offline', f)
+    return () => { removeEventListener('online', f); removeEventListener('offline', f) }
+  }, [])
+  return on
+}
 
 function Bar({ label, value, max, unit, over }) {
   return (
@@ -36,7 +47,11 @@ export default function Today({ data, update, goals }) {
   const walked = data.walk[date] || 0
   const milestone = [20, 15, 10, 5, 2, 1].find((m) => lost >= m)
   const week = weekStats(data.log, goals.kcal)
+  const goalGlasses = Math.min(10, Math.max(6, Math.round((goals.kg * 0.035) / 0.25)))
   const glasses = data.water[date] || 0
+  const rate = weeklyRate(data.weights)
+  const fix = proteinFix(goals.protein - eaten.p)
+  const online = useOnline()
   const weighDue = !lastWeigh || (Date.parse(date) - Date.parse(lastWeigh.date)) / 864e5 >= 7
   const yesterday = new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10)
   const yEntries = data.log.filter((e) => e.date === yesterday)
@@ -67,12 +82,16 @@ export default function Today({ data, update, goals }) {
   return (
     <>
       <h1>Today</h1>
+      {!online && <p className="note" role="status">Offline. Your list, recipes and South African barcodes still work.</p>}
+      <p className="hint">💡 {tipOf()}</p>
       <section>
         <Bar label="Calories" value={eaten.kcal} max={goals.kcal} unit="kcal" over />
         <Bar label="Protein" value={eaten.p} max={goals.protein} unit="g" />
         {burned > 0 && <p className="hint">⌚ Watch says you burned about {Math.round(burned)} kcal in activities today. Your target already includes normal activity, so do not eat these back.</p>}
         <p className="hint">{left >= 0 ? `${Math.round(left)} kcal left today` : `${Math.round(-left)} kcal over today`}</p>
         <p className="hint">{week.days ? `Last 7 days: ${week.avg} kcal a day, within your goal on ${week.onTarget} of ${week.days} days logged.` : 'Log your food to see your 7-day average.'}</p>
+        {eaten.kcal > 0 && fix.length > 0 && <p className="hint">{Math.round(goals.protein - eaten.p)} g protein to go. For example {fix.join(', or ')}.</p>}
+        {rate !== null && <p className="hint">Trend: {rate <= 0 ? 'down' : 'up'} {Math.abs(rate).toFixed(1)} kg a week.</p>}
         {goals.isStalled && <p className="note">Weight has not moved in 2 weeks, so your target was lowered a little. Check you are logging oil, drinks and snacks.</p>}
       </section>
 
@@ -89,8 +108,8 @@ export default function Today({ data, update, goals }) {
       </section>
 
       <section>
-        <h2>Water <small>{glasses} of 8 glasses</small></h2>
-        <progress value={glasses} max={8} />
+        <h2>Water <small>{glasses} of {goalGlasses} glasses</small></h2>
+        <progress value={glasses} max={goalGlasses} />
         <div className="row">
           <button onClick={() => update((d) => ({ water: { ...d.water, [date]: (d.water[date] || 0) + 1 } }))}>+ Glass</button>
           <button className="plain" disabled={!glasses} onClick={() => update((d) => ({ water: { ...d.water, [date]: Math.max(0, (d.water[date] || 0) - 1) } }))}>Undo</button>
@@ -118,15 +137,25 @@ export default function Today({ data, update, goals }) {
           <input aria-label="Calories to add" type="number" inputMode="numeric" min="1" max="5000" required placeholder="Just calories, e.g. 250" value={quick} onChange={(e) => setQuick(e.target.value)} />
           <button>Quick add</button>
         </form>
-        {!entries.length && yEntries.length > 0 && <button onClick={() => yEntries.forEach((e) => addLog(update, e.name, e.kcal, e.p))}>Copy yesterday’s food</button>}
+        {!entries.length && yEntries.length > 0 && <button onClick={() => yEntries.forEach((e) => addLog(update, e.name, e.kcal, e.p, e.meal))}>Copy yesterday’s food</button>}
         {recents(data.log).length > 0 && <p className="hint">Eat again:</p>}
         {recents(data.log).map((r) => <button key={r.name} className="plain" onClick={() => addLog(update, r.name, r.kcal, r.p)}>+ {r.name} ({r.kcal} kcal)</button>)}
-        {entries.map((e) => (
-          <div key={e.id} className="item">
-            <span>{e.name}<small>{e.kcal} kcal · {e.p} g protein</small></span>
-            <button className="plain" aria-label={`Remove ${e.name}`} onClick={() => update((d) => ({ log: d.log.filter((x) => x.id !== e.id) }))}>✕</button>
-          </div>
-        ))}
+        {[...MEALS, 'Earlier'].map((m) => {
+          const rows = entries.filter((e) => (e.meal || 'Earlier') === m)
+          return rows.length > 0 && (
+            <div key={m}>
+              <h3>{m} <small>{rows.reduce((t, e) => t + e.kcal, 0)} kcal</small></h3>
+              {rows.map((e) => (
+                <div key={e.id} className="item">
+                  <span>{e.name}<small>{e.kcal} kcal · {e.p} g protein</small></span>
+                  <button className="plain" aria-label={`Halve ${e.name}`} onClick={() => update((d) => ({ log: d.log.map((x) => (x.id === e.id ? { ...x, kcal: Math.round(x.kcal / 2), p: Math.round(x.p / 2) } : x)) }))}>½</button>
+                  <button className="plain" aria-label={`Double ${e.name}`} onClick={() => update((d) => ({ log: d.log.map((x) => (x.id === e.id ? { ...x, kcal: x.kcal * 2, p: x.p * 2 } : x)) }))}>×2</button>
+                  <button className="plain" aria-label={`Remove ${e.name}`} onClick={() => update((d) => ({ log: d.log.filter((x) => x.id !== e.id) }))}>✕</button>
+                </div>
+              ))}
+            </div>
+          )
+        })}
         {!entries.length && <p className="hint">Nothing logged yet. Scan a barcode or add a food.</p>}
       </section>
 
