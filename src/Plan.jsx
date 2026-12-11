@@ -101,7 +101,7 @@ export default function Plan({ data, update, goals }) {
   const checkIn = () => {
     const logged = new Set(data.log.filter((e) => e.date > since).map((e) => e.date)).size
     const workouts = Object.keys(data.habits).filter((d) => d > since && data.habits[d].workout).length
-    share(`My week ${week(data.start)} check-in: weight ${goals.kg} kg (${lost >= 0 ? 'down' : 'up'} ${Math.abs(lost).toFixed(1)} kg so far), food logged ${logged}/7 days, workouts ${workouts}/4. Ask me how it went!`)
+    share(`My week ${week(data.start)} check-in: weight ${goals.kg} kg (${lost >= 0 ? 'down' : 'up'} ${Math.abs(lost).toFixed(1)} kg so far), food logged ${logged}/7 days, workouts ${workouts}/4${data.waist.length > 1 ? `, waist ${data.waist.at(-1).cm} cm (${(data.waist.at(-1).cm - data.waist[0].cm).toFixed(1)} cm since the start)` : ''}. Ask me how it went!`)
   }
 
   const exportData = () => {
@@ -131,6 +131,7 @@ export default function Plan({ data, update, goals }) {
         {goals.losing
           ? <p>About {goals.perWeek.toFixed(1)} kg a week, roughly {goals.weeks} weeks to {goals.safeGoal} kg. The first week often drops more (water).</p>
           : <p>No calorie cut: you are at your goal, under 18, or pregnant/breastfeeding.</p>}
+        <p className="hint">BMI {(goals.kg / (data.profile.height / 100) ** 2).toFixed(1)} (18.5 to 24.9 is the healthy range for most adults).</p>
         {goals.goalRaised && <p className="note">Your goal was below a healthy weight for your height, so {goals.safeGoal} kg is used.</p>}
         <Chart weights={data.weights} goal={goals.safeGoal} />
         <button onClick={checkIn}>Send weekly check-in to a buddy</button>

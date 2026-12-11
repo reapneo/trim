@@ -53,7 +53,8 @@ export default function Shop({ data, update, goals }) {
 
       <section>
         <h2>Scanned purchases</h2>
-        <p>Spent this week: <b>{spent.toFixed(2)}</b></p>
+        <p>Spent this week: <b>{spent.toFixed(2)}</b>{data.budget !== '' && (spent > data.budget ? <> · <b>{(spent - data.budget).toFixed(2)} over budget</b></> : <> · {(data.budget - spent).toFixed(2)} left</>)}</p>
+        <label>Weekly budget<input type="number" inputMode="decimal" min="0" step="1" placeholder="optional" value={data.budget} onChange={(e) => update(() => ({ budget: e.target.value === '' ? '' : Number(e.target.value) }))} /></label>
         {data.bought.slice(0, 50).map((b) => (
           <div key={b.id} className="item">
             <span>{b.name}<small>{b.date}{b.price ? ` · ${b.price.toFixed(2)}` : ''}{b.date === today() ? ' · today' : ''}</small></span>

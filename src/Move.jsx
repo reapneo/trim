@@ -5,6 +5,18 @@ import { today, week, workout } from './calc.js'
 
 const Anim = ({ ex }) => <img className="anim" src={`anim/${ex.id}.webp`} alt={`Animated demonstration of ${ex.name}`} width="480" height="480" />
 
+let audio
+const beep = (hz, ms) => {
+  try {
+    audio ??= new AudioContext()
+    const o = audio.createOscillator()
+    o.frequency.value = hz
+    o.connect(audio.destination)
+    o.start()
+    o.stop(audio.currentTime + ms / 1000)
+  } catch { /* no audio available */ }
+}
+
 const tip = (ex, back) => (back && ex.backTip ? `${ex.tip} Bad back: ${ex.backTip}` : ex.tip)
 
 function Player({ plan, back, onExit, onFinish }) {
@@ -21,10 +33,12 @@ function Player({ plan, back, onExit, onFinish }) {
     setI(n)
     setLeft(steps[n].secs)
     navigator.vibrate?.(200)
+    beep(880, 300)
   }
 
   useEffect(() => {
     if (paused) return
+    if (left <= 4 && left > 1) beep(440, 80)
     const t = setTimeout(() => (left > 1 ? setLeft(left - 1) : go(i + 1)), 1000)
     return () => clearTimeout(t)
   })

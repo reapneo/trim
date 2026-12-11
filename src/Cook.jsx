@@ -14,6 +14,8 @@ export default function Cook({ data, update }) {
   const [food, setFood] = useState('eggs')
   const [grams, setGrams] = useState('')
   const [servings, setServings] = useState(1)
+  const [ready, setReady] = useState(false)
+  const [q, setQ] = useState('')
 
   const add = (e) => {
     e.preventDefault()
@@ -22,7 +24,7 @@ export default function Cook({ data, update }) {
     setGrams('')
   }
 
-  const recipes = RECIPES.filter((r) => keeps(r.items, data.avoid)).map((r) => ({ ...r, ...adapt(r.items, data.avoid) })).map((r) => ({ ...r, need: missing(data.pantry, r.items, servings) })).sort((a, b) => a.need.length - b.need.length)
+  const recipes = RECIPES.filter((r) => keeps(r.items, data.avoid)).map((r) => ({ ...r, ...adapt(r.items, data.avoid) })).map((r) => ({ ...r, need: missing(data.pantry, r.items, servings) })).filter((r) => r.name.toLowerCase().includes(q.toLowerCase()) && (!ready || !r.need.length)).sort((a, b) => a.need.length - b.need.length)
 
   const cooked = (r) => {
     const v = nutrition(r.items)
@@ -62,12 +64,16 @@ export default function Cook({ data, update }) {
           </div>
         ))}
         {!data.pantry.length && <p className="hint">Nothing yet.</p>}
+        {data.pantry.length > 1 && <button className="plain" onClick={() => confirm('Empty your whole kitchen list?') && update(() => ({ pantry: [] }))}>Clear my kitchen</button>}
       </section>
 
       <section>
         <h2>Weight loss recipes</h2>
         <p className="hint">Recipes you can make now come first. Salt, spices, garlic and water are assumed.{data.avoid.length > 0 && ' Foods you don’t eat are swapped for others.'}</p>
         <label>Servings to cook<select value={servings} onChange={(e) => setServings(+e.target.value)}>{[1, 2, 4].map((n) => <option key={n}>{n}</option>)}</select></label>
+        <label className="check"><input type="checkbox" checked={ready} onChange={(e) => setReady(e.target.checked)} /> Only what I can make now</label>
+        <label>Search recipes<input type="search" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        {!recipes.length && <p className="hint">No recipes match.</p>}
         {recipes.map((r) => {
           const v = nutrition(r.items)
           return (

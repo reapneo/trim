@@ -35,6 +35,8 @@ export default function Today({ data, update, goals }) {
   const lastWeigh = data.weights.at(-1)
   const weighDue = !lastWeigh || (Date.parse(date) - Date.parse(lastWeigh.date)) / 864e5 >= 7
   const lost = data.weights.length > 1 ? data.weights[0].kg - lastWeigh.kg : 0
+  const yesterday = new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10)
+  const yEntries = data.log.filter((e) => e.date === yesterday)
   const waistNow = data.waist.at(-1)
   const waistChange = data.waist.length > 1 ? waistNow.cm - data.waist[0].cm : 0
 
@@ -77,6 +79,7 @@ export default function Today({ data, update, goals }) {
             <input type="checkbox" checked={!!done[h]} onChange={() => toggle(h)} /> {h}
           </label>
         ))}
+        <p>{done.workout ? '✅ Workout done today' : '💪 Workout not done yet. Open the Move tab.'}</p>
         <p className="hint">3 or more ticks keeps your streak.</p>
       </section>
 
@@ -102,6 +105,7 @@ export default function Today({ data, update, goals }) {
           <input aria-label="Calories to add" type="number" inputMode="numeric" min="1" max="5000" required placeholder="Just calories, e.g. 250" value={quick} onChange={(e) => setQuick(e.target.value)} />
           <button>Quick add</button>
         </form>
+        {!entries.length && yEntries.length > 0 && <button onClick={() => yEntries.forEach((e) => addLog(update, e.name, e.kcal, e.p))}>Copy yesterday’s food</button>}
         {recents(data.log).length > 0 && <p className="hint">Eat again:</p>}
         {recents(data.log).map((r) => <button key={r.name} className="plain" onClick={() => addLog(update, r.name, r.kcal, r.p)}>+ {r.name} ({r.kcal} kcal)</button>)}
         {entries.map((e) => (
@@ -122,6 +126,12 @@ export default function Today({ data, update, goals }) {
           <input aria-label="Weight in kg" type="number" inputMode="decimal" step="0.1" min="30" max="350" required placeholder={`${goals.kg} kg`} value={kg} onChange={(e) => setKg(e.target.value)} />
           <button>Save</button>
         </form>
+        {data.weights.length > 1 && data.weights.slice(-5).reverse().map((w) => (
+          <div key={w.date} className="item">
+            <span>{w.date}<small>{w.kg} kg</small></span>
+            <button className="plain" aria-label={`Remove weigh-in ${w.date}`} onClick={() => update((d) => ({ weights: d.weights.filter((x) => x.date !== w.date) }))}>✕</button>
+          </div>
+        ))}
       </section>
       <section>
         <h2>Waist</h2>
