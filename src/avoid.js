@@ -25,6 +25,12 @@ export const allowed = (items, avoid = []) => Object.keys(items).every((id) => !
 
 export const label = (food) => (food === 'pb' ? 'peanut butter' : food === 'frozen' ? 'frozen veg' : food)
 
+// What a recipe's "I don't eat" picker offers: each ingredient, then any whole group they fall in.
+export const choices = (items) => [
+  ...Object.keys(items).map((id) => [id === 'frozen' ? FOODS[id].name.toLowerCase() : label(id), label(id)]),
+  ...Object.keys(GROUPS).filter((g) => Object.keys(items).some((id) => hits(FOODS[id].name, [g]).length)).map((g) => [g, `${g} (the whole group)`]),
+]
+
 // Stand-ins in order of preference; the first one the user does eat is used.
 const SUBS = {
   chicken: ['tuna', 'pilchards', 'eggs', 'lentils', 'beans'],

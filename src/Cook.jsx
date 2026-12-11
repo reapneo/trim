@@ -4,7 +4,7 @@ import { RECIPES } from './recipes.js'
 import { nutrition } from './calc.js'
 import { missing, cook } from './pantry.js'
 import { addLog } from './Today.jsx'
-import { adapt, describe, keeps, label } from './avoid.js'
+import { adapt, choices, describe, keeps, label } from './avoid.js'
 
 // extra instruction when a stand-in cooks differently from what the steps mention
 const HOW = { chicken: 'cook the chicken right through', lentils: 'simmer the lentils 25 minutes first', beans: 'use cooked beans', eggs: 'boil or scramble the eggs', potatoes: 'boil the potatoes until tender', rice: 'boil the rice 25–30 minutes' }
@@ -29,6 +29,11 @@ export default function Cook({ data, update }) {
     addLog(update, r.name, v.kcal, v.p)
     update((d) => ({ pantry: cook(d.pantry, r.items, servings) }))
     alert('Logged one serving for you and updated your kitchen.')
+  }
+
+  const exclude = (entry) => {
+    if (!entry || data.avoid.includes(entry)) return
+    if (confirm(`Add “${entry}” to foods you don’t eat? You can remove it again on the Plan tab.`)) update((d) => ({ avoid: [...d.avoid, entry] }))
   }
 
   const shop = (r) =>
@@ -71,6 +76,10 @@ export default function Cook({ data, update }) {
               <ul>{Object.entries(r.items).map(([f, g]) => <li key={f}>{amount(f, g * servings)} {f === 'eggs' ? '' : label(f)} {r.need.includes(f) ? '(missing)' : '✓'}</li>)}</ul>
               {r.swaps.length > 0 && <p className="note">Use {describe(r.swaps)}.{r.swaps.map(([, to]) => HOW[to] && ` Where the steps differ, ${HOW[to]}.`)}</p>}
               <ol>{r.steps.map((s) => <li key={s}>{s}</li>)}</ol>
+              <select aria-label={`Add a food from ${r.name} to foods I don’t eat`} value="" onChange={(e) => exclude(e.target.value)}>
+                <option value="">🚫 I don’t eat…</option>
+                {choices(r.items).map(([entry, text]) => <option key={entry} value={entry}>{text}</option>)}
+              </select>
               <button onClick={() => cooked(r)}>I cooked and ate it</button>
               {r.need.length > 0 && <button onClick={() => shop(r)}>Add missing to shopping list</button>}
             </details>
