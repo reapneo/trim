@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { GROUPS, mealPlan, hits, replacement, label } from './avoid.js'
+import { GROUPS, hits, replacement, label } from './avoid.js'
 import { FOODS } from './data.js'
-import { today, nutrition, portion, week, weekStats, weeklyRate } from './calc.js'
+import { today, week, weekStats, weeklyRate } from './calc.js'
 import { EMPTY, isBackup } from './store.js'
 import { parseGarmin } from './garmin.js'
-import { addLog } from './Today.jsx'
+import { DayMeals } from './Today.jsx'
 import { share } from './Shop.jsx'
 
 const yearsAgo = (n) => `${today().slice(0, 4) - n}${today().slice(4)}`
@@ -101,7 +101,6 @@ export default function Plan({ data, update, goals }) {
     return () => removeEventListener('beforeinstallprompt', f)
   }, [])
   const [day, setDay] = useState((new Date().getDay() + 6) % 7)
-  const factor = portion(goals.kcal)
   const lost = data.weights[0].kg - goals.kg
   const since = new Date(Date.now() - 7 * 864e5).toLocaleDateString('en-CA')
 
@@ -186,21 +185,7 @@ export default function Plan({ data, update, goals }) {
         <label>Day<select value={day} onChange={(e) => setDay(+e.target.value)}>
           {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d, i) => <option key={d} value={i}>{d}</option>)}
         </select></label>
-        {mealPlan(data.avoid)[day].map((meal, i) => {
-          if (!meal) return null
-          const [name, items] = meal
-          const v = nutrition(items)
-          return (
-            <div key={i + name} className="item">
-              <span>
-                <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
-                <small>{Object.entries(items).map(([id, g]) => `${id === 'pb' ? 'peanut butter' : id} ${Math.round(g * factor)} g`).join(', ')}</small>
-                <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
-              </span>
-              <button onClick={() => addLog(update, name, v.kcal * factor, v.p * factor)}>{data.log.some((e) => e.date === today() && e.name === name) ? '✓ Eaten' : 'Ate it'}</button>
-            </div>
-          )
-        })}
+        <DayMeals data={data} update={update} goals={goals} day={day} />
       </section>
 
       <Avoid data={data} update={update} />

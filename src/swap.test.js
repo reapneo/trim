@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { swap } from './swap.js'
+import { FOODS } from './data.js'
 
 const name = (x) => swap(x)?.name
 
@@ -35,6 +36,12 @@ test('does not condemn plain dry staples', () => {
   assert.equal(rate({ name: 'Brown rice', kcal: 362, p: 7.5 }), 'healthy')
   assert.equal(rate({ name: 'Super maize meal', kcal: 350, p: 7 }), 'okay')
   assert.equal(rate({ name: 'Salted brown rice cakes', kcal: 394, p: 7 }), 'unhealthy')
+})
+
+test('nothing on the shopping list is called unhealthy', () => {
+  for (const [id, f] of Object.entries(FOODS)) assert.notEqual(rate(f), 'unhealthy', id)
+  assert.notEqual(rate({ name: 'Instant Oats · Bokomo', kcal: 367, p: 13 }), 'unhealthy')
+  assert.equal(rate({ name: 'Chocolate flavoured milk', kcal: 63, p: 3 }), 'unhealthy')
 })
 
 test('finds a healthier product in the same category', () => {

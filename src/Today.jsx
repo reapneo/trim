@@ -1,13 +1,33 @@
 import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
-import { dress, keeps, hits } from './avoid.js'
-import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf } from './calc.js'
+import { dress, keeps, hits, mealPlan, amount, ingredient } from './avoid.js'
+import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf, portion } from './calc.js'
 
 export const addLog = (update, name, kcal, p, meal = mealOf()) =>
   update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), meal, name, kcal: Math.round(kcal), p: Math.round(p) }] }))
 
 const HABITS = ['Logged everything I ate', 'Walked 30+ min / 8 000 steps', 'Protein at every meal', '2 litres of water', 'Slept 7+ hours']
+
+// The meal plan for one weekday (0 = Monday), with amounts matched to the calorie target.
+export function DayMeals({ data, update, goals, day }) {
+  const factor = portion(goals.kcal)
+  return mealPlan(data.avoid)[day].map((meal, i) => {
+    if (!meal) return null
+    const [name, items] = meal
+    const v = nutrition(items)
+    return (
+      <div key={i + name} className="item">
+        <span>
+          <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
+          <small>{Object.entries(items).map(([f, g]) => `${amount(f, f === 'eggs' ? Math.max(1, Math.round((g * factor) / 55)) * 55 : g * factor)}${f === 'eggs' ? '' : ` ${ingredient(f)}`}`).join(', ')}</small>
+          <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
+        </span>
+        <button onClick={() => addLog(update, name, v.kcal * factor, v.p * factor)}>{data.log.some((e) => e.date === today() && e.name === name) ? '✓ Eaten' : 'Ate it'}</button>
+      </div>
+    )
+  })
+}
 
 function useOnline() {
   const [on, setOn] = useState(navigator.onLine)
@@ -104,6 +124,12 @@ export default function Today({ data, update, goals }) {
         {rate !== null && <p className="hint">Trend: {rate <= 0 ? 'down' : 'up'} {Math.abs(rate).toFixed(1)} kg a week.</p>}
         {fits && entries.length > 0 && <p className="hint">Fits what is left: {fits.name} ({Math.round(nutrition(fits.items).kcal)} kcal, {Math.round(nutrition(fits.items).p)} g protein). See Cook.</p>}
         {goals.isStalled && <p className="note">Weight has not moved in 2 weeks, so your target was lowered a little. Check you are logging oil, drinks and snacks.</p>}
+      </section>
+
+      <section>
+        <h2>What to eat today</h2>
+        <DayMeals data={data} update={update} goals={goals} day={(new Date().getDay() + 6) % 7} />
+        <p className="hint">These four are your whole day. Water, black coffee and tea are free.</p>
       </section>
 
       <section>

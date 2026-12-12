@@ -14,14 +14,14 @@ const RULES = [
   [/chocolate|candy|candies|sweets|confection|biscuit|cookie|cake|pastr|doughnut|muffin|spread/, 'bananas'],
   [/yog/, 'yoghurt'],
   [/sausage|polony|salami|\bham\b|bacon|nugget|vienna|processed.?meat|burger/, 'chicken'],
-  [/noodle|instant|pizza|\bpies?\b|ready.?meal/, 'lentils'],
+  [/noodle|instant(?!.{0,3}oats)|pizza|\bpies?\b|ready.?meal/, 'lentils'],
   [/mayonnaise|dressing|sauce/, 'yoghurt'],
   [/cheese/, 'eggs'],
   [/\bmilks?\b/, 'milk'],
 ]
 
 // Plain dry grains are all about 350 kcal per 100 g because they are weighed dry, so calories alone must not condemn them.
-const PROCESSED = /cake(?! ?flour)|cracker|puff|crisp|chips|flake|biscuit|instant|flavou?r|sweet|sugar|choc|pudding|sauce|\bbar\b|noodle|ready|popped/
+const PROCESSED = /cake(?! ?flour)|cracker|puff|crisp|chips|flake|biscuit|instant(?!.{0,3}oats)|flavou?r|sweet|sugar|choc|pudding|sauce|\bbar\b|noodle|ready|popped/
 const WHOLEGRAIN = /brown.{0,12}rice|brown basmati|wild.rice|brown-rices|\boats\b|quinoa|pearl barley|bulg(h)?ur|sorghum|mabele/
 const REFINED = /\brices?\b|\bpasta\b|spaghetti|macaroni|maize.?meal|mealie|\bflour\b|couscous|\bsamp\b/
 
@@ -32,12 +32,18 @@ export function staple({ name = '', tags = '', kcal }) {
   return WHOLEGRAIN.test(text) ? 'wholegrain' : REFINED.test(text) ? 'refined' : null
 }
 
+// Oils are all fat; the amount matters, not the bottle.
+const isOil = (k, protein) => k >= 800 && protein < 1
+// Ordinary milk and yoghurt (full cream included) are fine as they are.
+const plainDairy = (text, k) => k <= 65 && /milk|yog/.test(text) && !/flavou?r|chocolate|sweet|drink/.test(text)
+
 // A cheap staple that beats the product for weight loss (fewer calories, or much more protein per calorie).
 export function swap({ name = '', tags = '', kcal, p = 0 }) {
   if (kcal === '' || kcal == null || staple({ name, tags, kcal })) return null
   const k = Number(kcal)
   const protein = Number(p) || 0
-  if (k < 5 || protein / k >= 0.08) return null // already a good choice
+  if (k < 5 || protein / k >= 0.08 || isOil(k, protein)) return null // already a good choice
+  if (plainDairy(`${name} ${tags}`.toLowerCase(), k)) return null
   const rule = RULES.find(([re]) => re.test(`${name} ${tags}`.toLowerCase()))
   const pick = rule ? rule[1] : k >= 300 && protein < 10 ? 'apples' : null
   if (!pick) return null
@@ -53,6 +59,7 @@ export function rate(x) {
   const protein = Number(x.p) || 0
   const grain = staple(x)
   if (grain) return grain === 'wholegrain' ? 'healthy' : 'okay'
+  if (isOil(k, protein)) return 'okay'
   if (swap(x) || (k >= 350 && protein < 8)) return 'unhealthy'
   return protein / k >= 0.08 || k <= 60 ? 'healthy' : 'okay'
 }
