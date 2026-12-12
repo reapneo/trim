@@ -18,3 +18,11 @@ test('the shipped list is usable', () => {
   assert.ok(rows.length > 3000)
   assert.ok(rows.every(([name, kcal]) => name && kcal >= 0 && kcal <= 900))
 })
+
+import { sameMaker } from './offline.js'
+
+test('suggests products from the same maker by barcode prefix', () => {
+  const list = { 6001068011111: ['Koo Beans · Koo', 90, 5, 100, 410, ''], 6001068012222: ['Koo Peas · Koo', 60, 4, 100, 410, ''], 6009999999999: ['Other', 1, 1, 1, 1, ''] }
+  assert.deepEqual(sameMaker(list, '6001068013333').map((p) => p.name), ['Koo Beans · Koo', 'Koo Peas · Koo'])
+  assert.deepEqual(sameMaker(list, '6007777777777'), [])
+})

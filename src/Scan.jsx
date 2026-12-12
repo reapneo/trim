@@ -4,7 +4,7 @@ import { DecodeHintType, BarcodeFormat } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
-import { saProducts, find as findSaved, searchList } from './offline.js'
+import { saProducts, find as findSaved, searchList, sameMaker } from './offline.js'
 import { swap, rate, healthier } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
@@ -133,7 +133,7 @@ function NameSearch({ onPick }) {
   )
 }
 
-function Product({ code, found, data, update, onDone, onForget, offline }) {
+function Product({ code, found, data, update, onDone, onForget, offline, busy }) {
   const [name, setName] = useState(found?.name || '')
   const [kcal, setKcal] = useState(found?.kcal ?? '')
   const [p, setP] = useState(found?.p ?? '')
@@ -171,6 +171,7 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
   const canEat = name && kcal !== '' && grams > 0
   const [sa, setSa] = useState({})
   useEffect(() => { saProducts().then(setSa) }, [])
+  const maker = !found || found.kcal === '' ? sameMaker(sa, code) : []
   const lastPaid = data.bought.find((b) => b.code === code && b.price > 0)
   const rating = rate({ name, tags: found?.tags, kcal, p })
   const brand = healthier(sa, { code, tags: found?.tags, kcal, p }, (n) => hits(n, data.avoid).length > 0)
@@ -189,13 +190,26 @@ function Product({ code, found, data, update, onDone, onForget, offline }) {
       {found && !found.source && <button className="plain" onClick={() => onForget(code)}>Not right? Forget my saved version</button>}
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
       {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}
-      {!found && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
+      {busy && <p className="note" role="alert">The food database did not answer, so this may just be a busy moment. <button onClick={() => onForget(code)}>Try again</button></p>}
+      {!found && !busy && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
       {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Copy it from the label once and the app remembers it.</p>}
       {(!found || found.kcal === '') && (
         <label>No label? Use a similar food<select value="" onChange={(e) => { const f = FOODS[e.target.value]; if (f) { setKcal(f.kcal); setP(f.p); if (!name) setName(f.name); setMatch(e.target.value) } }}>
           <option value="">Choose…</option>
           {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
         </select></label>
+      )}
+      {maker.length > 0 && (
+        <div className="note">
+          <b>Probably the same maker as:</b>
+          {maker.map((m) => (
+            <div key={m.code} className="item">
+              <span>{m.name}<small>{Math.round(m.kcal)} kcal · {m.p} g protein per 100 g</small></span>
+              <button type="button" onClick={() => { setName(m.name.split(' · ').pop() + ' '); setKcal(m.kcal); setP(m.p); setPack(m.pack); setGrams(m.serving) }}>Use values</button>
+            </div>
+          ))}
+          <small>Their calories are only a guide. Add the product name, and check the label.</small>
+        </div>
       )}
       {(!found || found.kcal === '') && (
         <NameSearch onPick={(r) => { setName(r.name); setKcal(r.kcal); setP(r.p); setPack(r.pack); setGrams(r.serving) }} />
@@ -258,7 +272,7 @@ export default function Scan({ data, update }) {
     try {
       setItem({ code, found: await lookup(code) })
     } catch {
-      setItem({ code, found: null, offline: true })
+      setItem({ code, found: null, offline: !navigator.onLine, busy: navigator.onLine })
     }
     setStatus('')
   }

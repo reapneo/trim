@@ -24,3 +24,14 @@ export const saProducts = () =>
       cache = undefined // try again next time
       return {}
     }))
+
+// Barcodes start with the maker's company number, so listed products sharing the first 8+ digits are probably from the same maker.
+// shortcut: company numbers vary in length, so a few matches can be a different maker; they are only suggestions.
+export function sameMaker(list, code, limit = 4) {
+  if (code.length !== 13) return []
+  for (const n of [11, 10, 9, 8]) {
+    const hits = Object.entries(list).filter(([c, row]) => c !== code && c.startsWith(code.slice(0, n)) && row[1] !== '').slice(0, limit)
+    if (hits.length) return hits.map(([c, row]) => ({ code: c, ...product(row) }))
+  }
+  return []
+}

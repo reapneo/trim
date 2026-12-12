@@ -32,3 +32,20 @@ test('usda only accepts the exact barcode', () => {
   assert.equal(parseUsda(json, '0038000138416').kcal, 536)
   assert.equal(parseUsda(json, '123456'), null)
 })
+
+import { variants } from './lookup.js'
+
+test('finds energy per serving, other-language names and brand-only products', () => {
+  const a = parseProduct({ product: { product_name: 'Soup', serving_quantity: 250, nutriments: { 'energy-kcal_serving': 100, proteins_serving: 5 } } })
+  assert.equal(a.kcal, 40)
+  assert.equal(a.p, 2)
+  assert.equal(parseProduct({ product: { product_name_af: 'Melk', nutriments: { 'energy-kcal_100g': 60 } } }).name, 'Melk')
+  assert.equal(parseProduct({ product: { brands: 'Koo', quantity: '410 g' } }).name, 'Koo 410 g')
+  assert.equal(parseProduct({ product: {} }), null)
+})
+
+test('barcode variants', () => {
+  assert.deepEqual(variants('049000028911'), ['049000028911', '0049000028911'])
+  assert.deepEqual(variants('0049000028911'), ['0049000028911', '049000028911'])
+  assert.deepEqual(variants('6001068012000'), ['6001068012000'])
+})
