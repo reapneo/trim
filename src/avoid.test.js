@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { FOODS } from './data.js'
-import { hits, allowed, mealPlan, adapt, replacement, choices } from './avoid.js'
+import { hits, allowed, mealPlan, adapt, replacement, choices, dress, keeps } from './avoid.js'
+import { RECIPES } from './recipes.js'
 import { shoppingList } from './calc.js'
 
 test('matches groups and typed words', () => {
@@ -35,4 +36,17 @@ test('plan and shopping list leave excluded foods out', () => {
   for (const meal of mealPlan(avoid).flat()) assert.ok(allowed(meal[1], avoid), meal[0])
   const ids = shoppingList(1, avoid).map((i) => i.id)
   assert.ok(ids.length && !ids.some((id) => ['eggs', 'tuna', 'pilchards'].includes(id)))
+})
+
+test('excluded foods disappear from the name, amounts and steps of every recipe', () => {
+  for (const avoid of [['Fish'], ['Eggs'], ['Dairy'], ['Meat', 'Fish'], ['Gluten', 'Eggs', 'Dairy'], ['cinnamon', 'garlic', 'tomatoes']]) {
+    for (const r of RECIPES.filter((x) => keeps(x.items, avoid))) {
+      const d = dress(r, avoid)
+      assert.ok(allowed(d.items, avoid), r.name)
+      assert.deepEqual(hits(`${d.name} ${d.steps.join(' ')}`, avoid), [], `${r.name} without ${avoid}: ${d.name} / ${d.steps.join(' ')}`)
+    }
+  }
+  const d = dress(RECIPES.find((r) => r.name === 'Tuna, potato and tomato salad'), ['Fish'])
+  assert.equal(d.name, 'Chicken with potatoes, tomatoes and onions')
+  assert.ok(d.steps.some((s) => /\d+ g chicken/.test(s)))
 })

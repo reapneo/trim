@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
-import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, weeklyRate, proteinFix, tipOf } from './calc.js'
+import { RECIPES } from './recipes.js'
+import { dress, keeps, hits } from './avoid.js'
+import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf } from './calc.js'
 
 export const addLog = (update, name, kcal, p, meal = mealOf()) =>
   update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), meal, name, kcal: Math.round(kcal), p: Math.round(p) }] }))
@@ -53,7 +55,7 @@ export default function Today({ data, update, goals }) {
   const goalGlasses = Math.min(10, Math.max(6, Math.round((goals.kg * 0.035) / 0.25)))
   const glasses = data.water[date] || 0
   const rate = weeklyRate(data.weights)
-  const fix = proteinFix(goals.protein - eaten.p)
+  const fix = proteinFix(goals.protein - eaten.p, (name) => hits(name, data.avoid).length > 0)
   const online = useOnline()
   const weighDue = !lastWeigh || (Date.parse(date) - Date.parse(lastWeigh.date)) / 864e5 >= 7
   const yesterday = new Date(Date.parse(date) - 864e5).toISOString().slice(0, 10)
@@ -70,10 +72,14 @@ export default function Today({ data, update, goals }) {
       return { habits: { ...d.habits, [date]: next }, days }
     })
 
+  const dishes = RECIPES.filter((r) => keeps(r.items, data.avoid)).map((r) => dress(r, data.avoid))
+  const fits = left >= 100 ? bestFit(dishes, left) : null
+  const dish = dishes.find((d) => d.id === food)
+
   const addFood = (e) => {
     e.preventDefault()
-    const v = nutrition({ [food]: Number(grams) })
-    addLog(update, `${FOODS[food].name}, ${grams} g`, v.kcal, v.p, meal)
+    const v = dish ? nutrition(dish.items) : nutrition({ [food]: Number(grams) })
+    addLog(update, dish ? dish.name : `${FOODS[food].name}, ${grams} g`, v.kcal, v.p, meal)
   }
 
   const weigh = (e) => {
@@ -96,6 +102,7 @@ export default function Today({ data, update, goals }) {
         <p className="hint">{week.days ? `Last 7 days: ${week.avg} kcal a day, within your goal on ${week.onTarget} of ${week.days} days logged.` : 'Log your food to see your 7-day average.'}</p>
         {eaten.kcal > 0 && fix.length > 0 && <p className="hint">{Math.round(goals.protein - eaten.p)} g protein to go. For example {fix.join(', or ')}.</p>}
         {rate !== null && <p className="hint">Trend: {rate <= 0 ? 'down' : 'up'} {Math.abs(rate).toFixed(1)} kg a week.</p>}
+        {fits && entries.length > 0 && <p className="hint">Fits what is left: {fits.name} ({Math.round(nutrition(fits.items).kcal)} kcal, {Math.round(nutrition(fits.items).p)} g protein). See Cook.</p>}
         {goals.isStalled && <p className="note">Weight has not moved in 2 weeks, so your target was lowered a little. Check you are logging oil, drinks and snacks.</p>}
       </section>
 
@@ -133,9 +140,10 @@ export default function Today({ data, update, goals }) {
         <label>Meal<select value={meal} onChange={(e) => setMeal(e.target.value)}>{MEALS.map((m) => <option key={m}>{m}</option>)}</select></label>
         <form onSubmit={addFood} className="row">
           <select aria-label="Food" value={food} onChange={(e) => setFood(e.target.value)}>
-            {Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}
+            <optgroup label="Foods">{Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}</optgroup>
+            <optgroup label="Recipes (1 serving)">{dishes.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>
           </select>
-          <input aria-label="Grams" type="number" inputMode="numeric" min="1" max="3000" required value={grams} onChange={(e) => setGrams(e.target.value)} />
+          {!dish && <input aria-label="Grams" type="number" inputMode="numeric" min="1" max="3000" required value={grams} onChange={(e) => setGrams(e.target.value)} />}
           <button>Add</button>
         </form>
         <form className="row" onSubmit={(e) => { e.preventDefault(); addLog(update, 'Quick add', Number(quick), Number(quickP) || 0, meal); setQuick(''); setQuickP('') }}>

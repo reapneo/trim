@@ -197,7 +197,7 @@ export default function Plan({ data, update, goals }) {
                 <small>{Object.entries(items).map(([id, g]) => `${id === 'pb' ? 'peanut butter' : id} ${Math.round(g * factor)} g`).join(', ')}</small>
                 <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
               </span>
-              <button onClick={() => addLog(update, name, v.kcal * factor, v.p * factor)}>Ate it</button>
+              <button onClick={() => addLog(update, name, v.kcal * factor, v.p * factor)}>{data.log.some((e) => e.date === today() && e.name === name) ? '✓ Eaten' : 'Ate it'}</button>
             </div>
           )
         })}

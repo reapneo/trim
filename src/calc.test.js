@@ -86,3 +86,11 @@ test('best streak', () => {
   assert.equal(bestStreak({}), 0)
   assert.equal(bestStreak({ '2026-01-01': 1, '2026-01-02': 1, '2026-01-04': 1, '2026-01-05': 1, '2026-01-06': 1 }), 3)
 })
+
+import { mealType, bestFit } from './calc.js'
+
+test('meal types, best fit and excluded protein ideas', () => {
+  assert.deepEqual(['Oats with milk and banana', 'Yoghurt cup', 'Chicken and vegetable soup'].map(mealType), ['Breakfast', 'Snack', 'Main'])
+  assert.equal(bestFit([{ items: { oats: 100 } }, { items: { tuna: 100 } }, { items: { oil: 100 } }], 400).items.tuna, 100)
+  assert.ok(!proteinFix(50, (n) => /tuna/i.test(n)).some((s) => /tuna/.test(s)))
+})

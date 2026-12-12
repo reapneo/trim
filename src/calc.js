@@ -101,10 +101,10 @@ export function weeklyRate(weights) {
 }
 
 // A few lean protein foods and how much of each gives the missing protein.
-export function proteinFix(need) {
+export function proteinFix(need, skip = () => false) {
   if (need < 5) return []
   return Object.values(FOODS)
-    .filter((f) => f.p >= 12 && f.kcal / f.p < 10)
+    .filter((f) => f.p >= 12 && f.kcal / f.p < 10 && !skip(f.name))
     .sort((a, b) => a.kcal / a.p - b.kcal / b.p)
     .slice(0, 3)
     .map((f) => `${Math.max(10, Math.round(((need / f.p) * 100) / 10) * 10)} g ${f.name.toLowerCase()}`)
@@ -123,3 +123,11 @@ export function bestStreak(days) {
   }
   return best
 }
+
+const BREAKFAST = /oats|pancake|bread|omelette|toast|yoghurt, oats/i
+const SNACK = /apple with|yoghurt cup|boiled eggs|frozen banana/i
+export const mealType = (name) => (SNACK.test(name) ? 'Snack' : BREAKFAST.test(name) && !/sandwich/i.test(name) ? 'Breakfast' : 'Main')
+
+// The dish that fits the calories left today with the most protein.
+export const bestFit = (dishes, kcalLeft) =>
+  dishes.filter((d) => nutrition(d.items).kcal <= kcalLeft).sort((a, b) => nutrition(b.items).p - nutrition(a.items).p)[0]

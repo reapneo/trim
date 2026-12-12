@@ -79,7 +79,54 @@ export function adapt(items, avoid = []) {
   return { items: out, swaps }
 }
 
-export const describe = (swaps) => swaps.map(([from, to]) => (to ? `${label(to)} instead of ${label(from)}` : `no ${label(from)}`)).join(', ')
+const NOUN = { pb: 'peanut butter', frozen: 'frozen vegetables', fullmilk: 'full cream milk', oil: 'oil', bananas: 'banana', apples: 'apple' }
+const noun = (food) => NOUN[food] ?? food
+
+export const amount = (food, g) =>
+  g == null ? 'some' : food === 'eggs' ? `${Math.round((g / 55) * 10) / 10} eggs` : `${Math.round(g)} ${food === 'milk' || food === 'fullmilk' ? 'ml' : 'g'}`
+
+const q = (food, g) => (food === 'eggs' ? amount(food, g) : `${amount(food, g)} ${noun(food)}`)
+const list = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0])
+
+// How each food is prepared, so a changed recipe gets instructions that fit what is really in it.
+const PREP = {
+  chicken: (a) => `Cut ${a} into pieces and cook about 15 minutes, turning, until no pink is left.`,
+  tuna: (a) => `Drain ${a}.`,
+  pilchards: (a) => `Warm ${a} through in a pan.`,
+  eggs: (a) => `Boil ${a} for 9 minutes, cool in cold water and peel.`,
+  lentils: (a) => `Rinse ${a} and simmer in plenty of water for 25 minutes until soft, then drain.`,
+  beans: (a) => `Soak ${a} (dry weight) overnight, boil hard for 10 minutes, then simmer about 1 hour until soft.`,
+  rice: (a) => `Boil ${a} for 25 to 30 minutes and drain.`,
+  potatoes: (a) => `Cube ${a} and boil 15 minutes until tender.`,
+  oats: (a) => `Simmer ${a} in water for 5 minutes, stirring.`,
+  bread: (a) => `Toast ${a}.`,
+}
+const VEG = ['cabbage', 'carrots', 'spinach', 'onions', 'tomatoes', 'frozen']
+
+export function stepsFor(items, servings = 1) {
+  const all = Object.entries(items).map(([f, g]) => [f, g * servings])
+  const steps = all.filter(([f]) => PREP[f]).map(([f, g]) => PREP[f](q(f, g)))
+  const veg = all.filter(([f]) => VEG.includes(f))
+  const oil = all.find(([f]) => f === 'oil')
+  if (veg.length) steps.push(`Chop ${list(veg.map(([f, g]) => q(f, g)))} and cook ${oil ? `in ${q(...oil)}` : 'with a splash of water'} for 8 minutes.`)
+  const cold = all.filter(([f]) => !PREP[f] && !VEG.includes(f) && f !== 'oil')
+  if (cold.length) steps.push(`Add ${list(cold.map(([f, g]) => q(f, g)))}${cold.some(([f]) => f === 'bananas' || f === 'apples') ? ', sliced' : ''}.`)
+  steps.push(steps.length > 1 ? 'Put everything together and serve.' : 'Serve.')
+  return steps
+}
+
+export function nameFor(items) {
+  const names = Object.keys(items).filter((f) => f !== 'oil').map(noun)
+  const text = names.length > 1 ? `${names[0]} with ${list(names.slice(1))}` : names[0] || 'Meal'
+  return text[0].toUpperCase() + text.slice(1)
+}
+
+// The recipe as this person eats it: excluded foods are gone from the name, the amounts and the steps.
+export function dress(recipe, avoid = []) {
+  const { items, swaps } = adapt(recipe.items, avoid)
+  const changed = swaps.length > 0 || hits(`${recipe.name} ${recipe.steps.join(' ')}`, avoid).length > 0
+  return { ...recipe, id: recipe.name, items, changed, name: changed ? nameFor(items) : recipe.name, steps: changed ? stepsFor(items) : recipe.steps }
+}
 
 // A one-ingredient dish with that ingredient gone is a different dish, so it is not adapted.
 export const keeps = (items, avoid) => Object.keys(items).length > 1 || allowed(items, avoid)
@@ -92,7 +139,7 @@ export function mealPlan(avoid = []) {
     day.map((meal, i) => {
       const dish = ([name, items]) => {
         const a = adapt(items, avoid)
-        return [a.swaps.length ? `${name} (${describe(a.swaps)})` : name, a.items]
+        return [a.swaps.length ? nameFor(a.items) : name, a.items]
       }
       if (keeps(meal[1], avoid)) return dish(meal)
       const near = [...pool].sort((a, b) => Math.abs(kcal(a.items) - kcal(meal[1])) - Math.abs(kcal(b.items) - kcal(meal[1]))).slice(0, 3)

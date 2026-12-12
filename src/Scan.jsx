@@ -139,6 +139,7 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const [p, setP] = useState(found?.p ?? '')
   const [grams, setGrams] = useState(found?.serving || 100)
   const [price, setPrice] = useState('')
+  const [kj, setKj] = useState('')
   const list = [...Object.entries(FOODS).map(([id, f]) => ({ id, name: f.name })), ...data.extra]
   const [pack, setPack] = useState(found?.pack || '')
   const [match, setMatch] = useState(null)
@@ -221,6 +222,7 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
         <label>Protein per 100 g<input type="number" inputMode="decimal" min="0" max="100" value={p} onChange={(e) => setP(e.target.value)} /></label>
       </div>
       {brand && <div className="note" role="status"><b>Healthier option in the same aisle: {brand.name}</b><br />{brand.kcal} kcal and {brand.p} g protein per 100 g, against {Math.round(kcal)} kcal and {Number(p) || 0} g here.</div>}
+      <label>Or energy in kJ per 100 g, as printed on the label<input type="number" inputMode="decimal" min="0" max="3800" placeholder="kJ" value={kj} onChange={(e) => { setKj(e.target.value); setKcal(e.target.value === '' ? '' : Math.min(900, Math.round(e.target.value / 4.184))) }} /></label>
       {better && (
         <div className="note" role="status">
           <b>Better for weight loss, and usually cheaper: {better.name}</b>

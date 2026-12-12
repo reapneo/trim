@@ -76,7 +76,8 @@ export default function Move({ data, update }) {
   const pair = () => connectHeart(setHr).then(() => setHrOn(true)).catch((e) => e.name !== 'NotFoundError' && alert('Could not connect. On the watch turn on Broadcast Heart Rate, then try again.'))
   const back = !!data.profile.backCare
   const w = week(data.start)
-  const plan = workout(w)
+  const base = workout(w)
+  const plan = { ...base, rounds: Math.max(1, base.rounds + (data.level || 0)) }
   const done = Object.keys(data.habits).filter((d) => data.habits[d].workout)
   const thisWeek = done.filter((d) => week(data.start, d) === w).length
 
@@ -108,6 +109,8 @@ export default function Move({ data, update }) {
       </div>
       <label className="check"><input type="checkbox" checked={!!data.mute} onChange={() => update((d) => ({ mute: !d.mute }))} /> Mute workout beeps</label>
       {heartSupported() && (hrOn ? <p className="hint">❤️ Heart rate connected{hr ? `: ${hr} bpm` : ''}. It shows during the workout.</p> : <button className="plain" onClick={pair}>⌚ Show my heart rate (Garmin: turn on Broadcast Heart Rate)</button>)}
+      <label>How hard<select value={data.level || 0} onChange={(e) => update(() => ({ level: +e.target.value }))}><option value={-1}>Easier (one round less)</option><option value={0}>Normal</option><option value={1}>Harder (one round more)</option></select></label>
+      {data.habits[today()]?.workout && <p className="note">✅ Done today. Rest or go for a walk, and come back tomorrow.</p>}
       <label>Today’s workout<select value={day} onChange={(e) => setPicked(+e.target.value)}>{WORKOUTS.map((w, i) => <option key={w.name} value={i}>{w.name}</option>)}</select></label>
       <button onClick={() => setPlaying(true)}>▶ Start workout</button>
       <p className="note">No exercise burns fat from one spot. Belly and FUPA shrink as your total body fat drops (food does most of that); these moves tone the muscle underneath. Stop for pain, dizziness or chest pain. Pregnant, recently gave birth or have a belly muscle gap: ask a doctor or physio first.</p>
