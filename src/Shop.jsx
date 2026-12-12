@@ -35,7 +35,7 @@ export default function Shop({ data, update, goals }) {
           {items.filter((i) => i.aisle === a).map((i) => (
             <label key={i.id} className={data.ticked[i.id] ? 'check done' : 'check'}>
               <input type="checkbox" checked={!!data.ticked[i.id]} onChange={() => update((d) => ({ ticked: { ...d.ticked, [i.id]: !d.ticked[i.id] } }))} />
-              <span>{i.name}</span>
+              <span>{i.name}{i.buy && <small style={{ display: 'block' }}>{i.buy}</small>}</span>
               {data.extra.some((x) => x.id === i.id) ? <input className="mini" style={{ width: 80 }} aria-label={`Amount of ${i.name}`} placeholder="amount" value={i.amount} onChange={(e) => update((d) => ({ extra: d.extra.map((x) => (x.id === i.id ? { ...x, amount: e.target.value } : x)) }))} /> : <small>{i.amount}</small>}
               {data.extra.some((x) => x.id === i.id) && <button className="plain" aria-label={`Remove ${i.name}`} onClick={(e) => { e.preventDefault(); update((d) => ({ extra: d.extra.filter((x) => x.id !== i.id) })) }}>✕</button>}
             </label>

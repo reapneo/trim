@@ -28,6 +28,15 @@ test('rates foods', () => {
   assert.equal(rate({ name: 'x', kcal: '' }), null)
 })
 
+test('does not condemn plain dry staples', () => {
+  const brown = { name: 'Wholegrain Brown Rice · Tastic', tags: 'cereal-grains rices brown-rices', kcal: 358, p: 9 }
+  assert.equal(rate(brown), 'healthy')
+  assert.equal(swap(brown), null)
+  assert.equal(rate({ name: 'Brown rice', kcal: 362, p: 7.5 }), 'healthy')
+  assert.equal(rate({ name: 'Super maize meal', kcal: 350, p: 7 }), 'okay')
+  assert.equal(rate({ name: 'Salted brown rice cakes', kcal: 394, p: 7 }), 'unhealthy')
+})
+
 test('finds a healthier product in the same category', () => {
   const list = { a: ['Sweet yoghurt', 120, 3, 1, '', 'dairies yogurts'], b: ['Plain high protein yoghurt', 70, 9, 1, '', 'dairies yogurts'], c: ['Crisps', 500, 5, 1, '', 'potato-crisps'] }
   assert.equal(healthier(list, { code: 'a', tags: 'dairies yogurts', kcal: 120, p: 3 })?.code, 'b')

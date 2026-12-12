@@ -57,7 +57,7 @@ export const shoppingList = (factor, avoid) => {
   return Object.entries(grams).map(([id, g]) => {
     const f = FOODS[id]
     const amount = f.unit ? `${Math.ceil(g / f.unit[1])} ${f.unit[0]}s` : g >= 1000 ? `${(g / 1000).toFixed(1)} kg` : `${Math.ceil(g / 10) * 10} g`
-    return { id, name: f.name, aisle: f.aisle, amount }
+    return { id, name: f.name, aisle: f.aisle, amount, buy: f.buy }
   })
 }
 

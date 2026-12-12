@@ -5,7 +5,7 @@ import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
 import { saProducts, find as findSaved, searchList, sameMaker, estimate } from './offline.js'
-import { swap, rate, healthier } from './swap.js'
+import { swap, rate, healthier, staple } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { hits, replacement } from './avoid.js'
@@ -189,6 +189,7 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
       {kcal !== '' && <p className="hint">{Math.round((kcal * grams) / 100)} kcal in {grams} g{Number(pack) > 0 && <> · {Math.round((kcal * pack) / 100)} kcal in the whole pack</>}</p>}
       {lastPaid && <p className="hint">Last paid {lastPaid.price.toFixed(2)} on {lastPaid.date}</p>}
       {rating && <p className={`tag ${rating}`}>{{ healthy: '✅ Healthy choice', okay: '➖ Okay in moderation', unhealthy: '⚠️ Unhealthy for weight loss' }[rating]}</p>}
+      {staple({ name, tags: found?.tags, kcal }) && <p className="hint">These figures are for dry weight. One portion is about 50 g dry, which cooks to about 150 g.</p>}
       {found && !found.source && <button className="plain" onClick={() => onForget(code)}>Not right? Forget my saved version</button>}
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
       {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}

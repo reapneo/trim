@@ -20,9 +20,21 @@ const RULES = [
   [/\bmilks?\b/, 'milk'],
 ]
 
+// Plain dry grains are all about 350 kcal per 100 g because they are weighed dry, so calories alone must not condemn them.
+const PROCESSED = /cake(?! ?flour)|cracker|puff|crisp|chips|flake|biscuit|instant|flavou?r|sweet|sugar|choc|pudding|sauce|\bbar\b|noodle|ready|popped/
+const WHOLEGRAIN = /brown.{0,12}rice|brown basmati|wild.rice|brown-rices|\boats\b|quinoa|pearl barley|bulg(h)?ur|sorghum|mabele/
+const REFINED = /\brices?\b|\bpasta\b|spaghetti|macaroni|maize.?meal|mealie|\bflour\b|couscous|\bsamp\b/
+
+// 'wholegrain', 'refined' or null (not a plain dry staple)
+export function staple({ name = '', tags = '', kcal }) {
+  const text = `${name} ${tags}`.toLowerCase()
+  if (Number(kcal) < 250 || PROCESSED.test(text)) return null
+  return WHOLEGRAIN.test(text) ? 'wholegrain' : REFINED.test(text) ? 'refined' : null
+}
+
 // A cheap staple that beats the product for weight loss (fewer calories, or much more protein per calorie).
 export function swap({ name = '', tags = '', kcal, p = 0 }) {
-  if (kcal === '' || kcal == null) return null
+  if (kcal === '' || kcal == null || staple({ name, tags, kcal })) return null
   const k = Number(kcal)
   const protein = Number(p) || 0
   if (k < 5 || protein / k >= 0.08) return null // already a good choice
@@ -39,6 +51,8 @@ export function rate(x) {
   if (x.kcal === '' || x.kcal == null) return null
   const k = Number(x.kcal)
   const protein = Number(x.p) || 0
+  const grain = staple(x)
+  if (grain) return grain === 'wholegrain' ? 'healthy' : 'okay'
   if (swap(x) || (k >= 350 && protein < 8)) return 'unhealthy'
   return protein / k >= 0.08 || k <= 60 ? 'healthy' : 'okay'
 }
@@ -47,7 +61,7 @@ export function rate(x) {
 // shortcut: only the ~1,300 products that carry category tags can be matched this way, so the rest fall back to swap().
 export function healthier(list, { code, tags = '', kcal, p = 0 }, skip = () => false) {
   const cat = tags.trim().split(/\s+/).pop()
-  if (!cat || kcal === '' || kcal == null) return null
+  if (!cat || kcal === '' || kcal == null || staple({ tags, kcal })) return null
   const k = Number(kcal)
   const protein = Number(p) || 0
   const score = (kc, pr) => kc - 10 * pr
