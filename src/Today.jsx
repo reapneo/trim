@@ -69,6 +69,7 @@ function Bar({ label, value, max, unit, over }) {
 export default function Today({ data, update, goals }) {
   const [food, setFood] = useState('eggs')
   const [grams, setGrams] = useState(100)
+  const [eggs, setEggs] = useState(2)
   const [kg, setKg] = useState('')
   const [cm, setCm] = useState('')
   const [quick, setQuick] = useState('')
@@ -117,8 +118,9 @@ export default function Today({ data, update, goals }) {
 
   const addFood = (e) => {
     e.preventDefault()
-    const v = dish ? nutrition(dish.items) : nutrition({ [food]: Number(grams) })
-    addLog(update, dish ? dish.name : `${FOODS[food].name}, ${grams} g`, v.kcal, v.p, meal)
+    const g = food === 'eggs' ? Number(eggs) * 55 : Number(grams)
+    const v = nutrition(dish ? dish.items : { [food]: g })
+    addLog(update, dish ? dish.name : food === 'eggs' ? amount(food, g) : `${FOODS[food].name}, ${g} g`, v.kcal, v.p, meal)
   }
 
   const weigh = (e) => {
@@ -190,7 +192,8 @@ export default function Today({ data, update, goals }) {
             <optgroup label="Foods">{Object.entries(FOODS).map(([id, f]) => <option key={id} value={id}>{f.name}</option>)}</optgroup>
             <optgroup label="Recipes (1 serving)">{dishes.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</optgroup>
           </select>
-          {!dish && <input aria-label="Grams" type="number" inputMode="numeric" min="1" max="3000" required value={grams} onChange={(e) => setGrams(e.target.value)} />}
+          {food === 'eggs' ? <input aria-label="Number of eggs" type="number" inputMode="numeric" min="1" max="20" required placeholder="eggs" value={eggs} onChange={(e) => setEggs(e.target.value)} />
+          : !dish && <input aria-label="Grams" type="number" inputMode="numeric" min="1" max="3000" required value={grams} onChange={(e) => setGrams(e.target.value)} />}
           <button>Add</button>
         </form>
         <form className="row" onSubmit={(e) => { e.preventDefault(); addLog(update, 'Quick add', Number(quick), Number(quickP) || 0, meal); setQuick(''); setQuickP('') }}>

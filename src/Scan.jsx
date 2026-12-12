@@ -8,7 +8,7 @@ import { saProducts, find as findSaved, searchList, sameMaker, estimate } from '
 import { swap, rate, healthier, staple } from './swap.js'
 import { guessFood, tickFor } from './pantry.js'
 import { addLog } from './Today.jsx'
-import { hits, replacement } from './avoid.js'
+import { hits, replacement, amount } from './avoid.js'
 import { parseLabel } from './label.js'
 import { readLabel } from './ocr.js'
 
@@ -164,6 +164,9 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const [pack, setPack] = useState(found?.pack || '')
   const [match, setMatch] = useState(null)
   const itemId = match ?? (guessFood(name) || data.extra.find((i) => i.name.toLowerCase() === name.toLowerCase())?.id || '')
+  const egg = itemId === 'eggs'
+  const [eggs, setEggs] = useState(2)
+  const eating = egg ? Number(eggs) * 55 : grams
   const stock = () => ({ id: crypto.randomUUID(), food: FOODS[itemId] ? itemId : '', name: name || `Barcode ${code}`, grams: Number(pack) || null })
 
   const stillGuess = !!found?.estimated && Number(kcal) === found.kcal
@@ -195,11 +198,11 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const ate = () => {
     const old = before()
     update((d) => ({ products: remember(d) }))
-    addLog(update, `${name}, ${grams} g`, (kcal * grams) / 100, ((Number(p) || 0) * grams) / 100)
+    addLog(update, egg ? `${name}, ${amount('eggs', eating)}` : `${name}, ${grams} g`, (kcal * eating) / 100, ((Number(p) || 0) * eating) / 100)
     onDone('Added to today’s food.', old)
   }
 
-  const canEat = name && kcal !== '' && grams > 0
+  const canEat = name && kcal !== '' && eating > 0
   const [sa, setSa] = useState({})
   useEffect(() => { saProducts().then(setSa) }, [])
   const maker = !found || found.kcal === '' ? sameMaker(sa, code) : []
@@ -215,7 +218,7 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
     <section>
       <h2>{found ? found.name : 'New product'}</h2>
       <p className="hint">Barcode {code}{found ? ` · from ${found.source || 'your saved products'}` : ''}</p>
-      {kcal !== '' && <p className="hint">{Math.round((kcal * grams) / 100)} kcal in {grams} g{Number(pack) > 0 && <> · {Math.round((kcal * pack) / 100)} kcal in the whole pack</>}</p>}
+      {kcal !== '' && <p className="hint">{Math.round((kcal * eating) / 100)} kcal in {egg ? amount('eggs', eating) : `${grams} g`}{Number(pack) > 0 && <> · {Math.round((kcal * pack) / 100)} kcal in the whole pack</>}</p>}
       {lastPaid && <p className="hint">Last paid {lastPaid.price.toFixed(2)} on {lastPaid.date}</p>}
       {rating && <p className={`tag ${rating}`}>{{ healthy: '✅ Healthy choice', okay: '➖ Okay in moderation', unhealthy: '⚠️ Unhealthy for weight loss' }[rating]}</p>}
       {staple({ name, tags: found?.tags, kcal }) && <p className="hint">These figures are for dry weight. One portion is about 50 g dry, which cooks to about 150 g.</p>}
@@ -273,16 +276,20 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
           {list.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
         </select></label>
       </div>
-      <label>Amount in the pack (g or ml)<input type="number" inputMode="numeric" min="1" max="20000" value={pack} onChange={(e) => setPack(e.target.value)} /></label>
+      {egg
+        ? <label>Eggs in the pack<input type="number" inputMode="numeric" min="1" max="360" value={pack ? Math.round(pack / 55) : ''} onChange={(e) => setPack(e.target.value && e.target.value * 55)} /></label>
+        : <label>Amount in the pack (g or ml)<input type="number" inputMode="numeric" min="1" max="20000" value={pack} onChange={(e) => setPack(e.target.value)} /></label>}
       <button onClick={have}>🏠 I have it at home</button>
       <button onClick={bought}>🛒 I bought it</button>
-      <div className="row">
+      {!egg && <div className="row">
         {[['½ pack', 0.5], ['1 serving', 0], ['Whole pack', 1]].map(([t, f]) => {
           const g = f ? Math.round(Number(pack) * f) : Number(found?.serving) || 100
           return g > 0 && <button key={t} type="button" className="plain" onClick={() => setGrams(g)}>{t} ({g} g)</button>
         })}
-      </div>
-      <label>Grams eaten<input type="number" inputMode="numeric" min="1" max="3000" value={grams} onChange={(e) => setGrams(e.target.value)} /></label>
+      </div>}
+      {egg
+        ? <label>Eggs eaten<input type="number" inputMode="numeric" min="1" max="20" value={eggs} onChange={(e) => setEggs(e.target.value)} /></label>
+        : <label>Grams eaten<input type="number" inputMode="numeric" min="1" max="3000" value={grams} onChange={(e) => setGrams(e.target.value)} /></label>}
       <button onClick={ate} disabled={!canEat}>🍽 I ate it</button>
       <button className="plain" onClick={() => onDone('')}>Cancel</button>
     </section>

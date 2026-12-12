@@ -72,7 +72,7 @@ export default function Cook({ data, update }) {
         {[...data.pantry].sort((a, b) => (a.useBy || '9') .localeCompare(b.useBy || '9')).map((i) => (
           <div key={i.id} className="item">
             <span>{i.name}<small>{amount(i.food, i.grams)}{i.food ? '' : ' · not used in recipes'}{i.useBy && (i.useBy < today() ? ' · ⚠️ past its date' : (Date.parse(i.useBy) - Date.parse(today())) / 864e5 <= 3 ? ` · use soon (${i.useBy})` : ` · use by ${i.useBy}`)}</small></span>
-            {i.food && <input className="mini" style={{ width: 76 }} type="number" inputMode="numeric" min="0" max="20000" aria-label={`Grams of ${i.name}`} placeholder="g" value={i.grams ?? ''} onChange={(e) => update((d) => ({ pantry: d.pantry.map((x) => (x.id === i.id ? { ...x, grams: e.target.value === '' ? null : Number(e.target.value) } : x)) }))} />}
+            {i.food && <input className="mini" style={{ width: 76 }} type="number" inputMode="numeric" min="0" max="20000" aria-label={i.food === 'eggs' ? `Number of ${i.name}` : `Grams of ${i.name}`} placeholder={i.food === 'eggs' ? 'eggs' : 'g'} value={i.grams == null ? '' : i.food === 'eggs' ? Math.round(i.grams / 55) : i.grams} onChange={(e) => update((d) => ({ pantry: d.pantry.map((x) => (x.id === i.id ? { ...x, grams: e.target.value === '' ? null : Number(e.target.value) * (i.food === 'eggs' ? 55 : 1) } : x)) }))} />}
             <button className="plain" aria-label={`Remove ${i.name}`} onClick={() => update((d) => ({ pantry: d.pantry.filter((x) => x.id !== i.id) }))}>✕</button>
           </div>
         ))}
