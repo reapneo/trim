@@ -11,12 +11,13 @@ test('finds by barcode and by words', () => {
   assert.equal(searchList(list, 'iwisa maize').length, 1)
   assert.equal(searchList(list, 'iwisa rice').length, 0)
   assert.equal(searchList(list, '  ').length, 0)
+  assert.equal(searchList({ 1: ['Nameless soup', '', 0, 100, '', ''] }, 'soup').length, 0) // no calories: not offered
 })
 
 test('the shipped list is usable', () => {
   const rows = Object.values(JSON.parse(readFileSync(new URL('../public/sa-products.json', import.meta.url))))
   assert.ok(rows.length > 3000)
-  assert.ok(rows.every(([name, kcal]) => name && kcal >= 0 && kcal <= 900))
+  assert.ok(rows.every(([name, kcal]) => name && (kcal === '' || (kcal >= 0 && kcal <= 900))))
 })
 
 import { sameMaker } from './offline.js'

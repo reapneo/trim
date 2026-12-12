@@ -50,3 +50,18 @@ test('excluded foods disappear from the name, amounts and steps of every recipe'
   assert.equal(d.name, 'Chicken with potatoes, tomatoes and onions')
   assert.ok(d.steps.some((s) => /\d+ g chicken/.test(s)))
 })
+
+test('every food and seasoning named in a step is in that recipe list with an amount', () => {
+  const FOOD_WORDS = { chicken: /chicken/, tuna: /tuna/, pilchards: /pilchard/, eggs: /\beggs?\b/, lentils: /lentil/, beans: /\bbeans?\b/, yoghurt: /yoghurt/, milk: /\bmilk\b/, oats: /\boats?\b/, rice: /\brice\b/, bread: /bread|toast/, pb: /peanut butter/, oil: /\boil(ed)?\b/, potatoes: /potato/, cabbage: /cabbage/, carrots: /carrot/, spinach: /spinach/, onions: /onion/, tomatoes: /tomato/, frozen: /frozen veg/, bananas: /banana/, apples: /\bapple/ }
+  const SEASON_WORDS = ['water', 'salt', 'pepper', 'cinnamon', 'garlic', 'spice', 'vinegar', 'paprika', 'curry']
+  for (const avoid of [[], ['Fish'], ['Dairy', 'Eggs'], ['Meat', 'Gluten']]) {
+    for (const r of RECIPES.filter((x) => keeps(x.items, avoid))) {
+      const d = dress(r, avoid)
+      const text = d.steps.join(' ').toLowerCase()
+      for (const [id, re] of Object.entries(FOOD_WORDS)) if (re.test(text)) assert.ok(id in d.items || (id === 'oil' && /oiled/.test(text)), `${d.name}: steps name ${id}`)
+      for (const w of SEASON_WORDS) if (new RegExp(`\\b${w}`).test(text)) assert.ok(d.extras.some((x) => x[2].includes(w)), `${d.name}: no amount for ${w}`)
+      if (/\bseason(ed)?\b/.test(text) && !avoid.length) assert.ok(d.extras.some((x) => /salt|pepper|paprika|spice/.test(x[2])), `${d.name}: season with what?`)
+      if (/\b(boil|poach|simmer)/.test(text) && !/in the milk/.test(text)) assert.ok(d.extras.some((x) => x[2] === 'water') || /tomatoes/.test(text), `${d.name}: no water`)
+    }
+  }
+})

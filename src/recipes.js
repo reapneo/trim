@@ -1,4 +1,4 @@
-// Grams are per serving, using only foods in data.js. Salt, pepper, garlic, spices, vinegar and water are assumed.
+// Grams are per serving, using only foods in data.js. Water and seasonings are in SEASONING so every step has its ingredients listed.
 import { PLAN } from './data.js'
 
 const STEPS = {
@@ -21,7 +21,7 @@ const EXTRA = [
   ['Cabbage and egg stir-fry', { cabbage: 200, carrots: 60, eggs: 110, onions: 40, oil: 5 }, 15, ['Stir-fry onion, carrot and shredded cabbage in the oil for 8 minutes.', 'Push aside, scramble the eggs in the gap, then mix together.']],
   ['Banana oat pancakes', { bananas: 100, oats: 40, eggs: 55, oil: 3 }, 15, ['Mash the banana, mix with the egg and oats, and rest 5 minutes.', 'Cook small pancakes in a lightly oiled pan, 2 minutes a side.']],
   ['Chicken and tomato stew', { chicken: 150, tomatoes: 200, onions: 60, carrots: 80, potatoes: 120, oil: 5 }, 40, ['Brown the chicken in the oil, then add onion for 3 minutes.', 'Add tomatoes, carrot, potato, spices and a cup of water. Cover and simmer for 25 minutes.']],
-  ['Bean and tomato soup', { beans: 60, tomatoes: 200, onions: 50, carrots: 80, oil: 3 }, 25, ['Fry onion and carrot in the oil for 5 minutes.', 'Add tomatoes, cooked beans and 2 cups of water, simmer 15 minutes, then mash roughly.']],
+  ['Bean and tomato soup', { beans: 60, tomatoes: 200, onions: 50, carrots: 80, oil: 3 }, 25, ['Fry onion and carrot in the oil for 5 minutes.', 'Add tomatoes, cooked beans and the water, simmer 15 minutes, then mash roughly.']],
   ['Peanut butter banana oats', { oats: 50, milk: 150, bananas: 80, pb: 15 }, 8, ['Simmer the oats in the milk for 5 minutes, adding water if thick.', 'Stir in the peanut butter and top with sliced banana.']],
   ['Apple cinnamon overnight oats', { oats: 45, yoghurt: 200, apples: 100 }, 5, ['Grate the apple and mix with the oats, yoghurt and a pinch of cinnamon.', 'Cover and leave in the fridge overnight.']],
   ['Scrambled eggs with spinach on toast', { eggs: 110, spinach: 80, bread: 40, oil: 3 }, 10, ['Wilt the spinach in the oil for 2 minutes.', 'Add beaten eggs and stir gently on low until just set.', 'Serve on toast.']],
@@ -35,9 +35,37 @@ const EXTRA = [
   ['Tuna and egg sandwich', { tuna: 80, eggs: 55, bread: 80, tomatoes: 60, yoghurt: 30 }, 12, ['Boil the egg and chop it.', 'Mix with drained tuna and the yoghurt, season, and fill the bread with tomato.']],
 ]
 
+// [amount, unit, name] per serving
+const water = (ml) => [ml, 'ml', 'water']
+const salt = [0.25, 'tsp', 'salt'], pepper = [1, 'pinch', 'pepper'], cinnamon = [0.25, 'tsp', 'cinnamon'], garlic = [1, 'clove', 'garlic']
+const SEASONING = {
+  'Oats with milk and banana': [water(50), cinnamon],
+  '2 eggs on brown bread with tomato': [water(500), pepper],
+  'Chicken, rice and cabbage': [water(300), salt, pepper],
+  'Tuna, potato and tomato salad': [water(500), [1, 'tsp', 'vinegar']],
+  'Lentil and vegetable stew': [water(300), garlic, [1, 'tsp', 'mixed spice']],
+  'Pilchards, rice and spinach': [water(250)],
+  'Bean and vegetable bowl with egg': [water(750)],
+  'Chicken and vegetable soup': [water(500), salt, pepper],
+  'Yoghurt cup': [cinnamon],
+  '2 boiled eggs': [water(500)],
+  'Chicken and tomato stew': [water(250), [1, 'tsp', 'mixed spice']],
+  'Bean and tomato soup': [water(500)],
+  'Tuna and egg sandwich': [water(500), salt, pepper],
+  'Peanut butter banana oats': [water(50)],
+  'Apple cinnamon overnight oats': [cinnamon],
+  'Chicken stir-fry with frozen vegetables': [water(250)],
+  'Lentil and potato curry': [water(350), garlic, [2, 'tsp', 'curry spice']],
+  'Pilchard fish cakes with cabbage': [water(500)],
+  'Bean and cabbage skillet': [[1, 'tsp', 'paprika']],
+  'Chicken salad bowl': [pepper],
+}
+
 const fromPlan = new Map(PLAN.flat().map(([name, items]) => [name, items]))
 
-export const RECIPES = [
+const list = [
   ...[...fromPlan].map(([name, items]) => ({ name, items, mins: STEPS[name]?.[0], steps: STEPS[name]?.[1] })),
   ...EXTRA.map(([name, items, mins, steps]) => ({ name, items, mins, steps })),
 ]
+
+export const RECIPES = list.map((r) => ({ ...r, extras: SEASONING[r.name] ?? [] }))

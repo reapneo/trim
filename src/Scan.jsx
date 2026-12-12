@@ -270,11 +270,12 @@ export default function Scan({ data, update }) {
     if (saved) return setItem({ code, found: saved })
     setStatus('Looking it up…')
     const listed = !inStore(code) && findSaved(await saProducts(), code)
-    if (listed) { setStatus(''); return setItem({ code, found: listed }) }
+    if (listed && listed.kcal !== '') { setStatus(''); return setItem({ code, found: listed }) }
     try {
-      setItem({ code, found: await lookup(code) })
+      const online = await lookup(code)
+      setItem({ code, found: listed && !(online && online.kcal !== '') ? listed : online })
     } catch {
-      setItem({ code, found: null, offline: !navigator.onLine, busy: navigator.onLine })
+      setItem(listed ? { code, found: listed } : { code, found: null, offline: !navigator.onLine, busy: navigator.onLine })
     }
     setStatus('')
   }

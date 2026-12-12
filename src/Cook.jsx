@@ -4,7 +4,7 @@ import { RECIPES } from './recipes.js'
 import { nutrition, today } from './calc.js'
 import { missing, cook } from './pantry.js'
 import { addLog } from './Today.jsx'
-import { dress, stepsFor, choices, keeps, label, amount, hits } from './avoid.js'
+import { dress, stepsFor, choices, keeps, amount, ingredient, extraLine } from './avoid.js'
 import { mealType } from './calc.js'
 import { share } from './Shop.jsx'
 
@@ -55,8 +55,6 @@ export default function Cook({ data, update }) {
     setSurprise(pool.length ? pool[Math.floor(Math.random() * pool.length)].id : '')
   }
 
-  const assumed = ['salt', 'pepper', 'garlic', 'spices', 'water'].filter((w) => !hits(w, data.avoid).length)
-
   return (
     <>
       <h1>Cook</h1>
@@ -84,7 +82,7 @@ export default function Cook({ data, update }) {
 
       <section>
         <h2>Weight loss recipes</h2>
-        <p className="hint">Recipes you can make now come first. {assumed.join(', ')} are assumed.{data.avoid.length > 0 && ' Foods you don’t eat have been taken out and replaced.'}</p>
+        <p className="hint">Recipes you can make now come first. Every ingredient is listed with its amount.{data.avoid.length > 0 && ' Foods you don’t eat have been taken out and replaced.'}</p>
         <label>Servings to cook<select value={servings} onChange={(e) => setServings(+e.target.value)}>{[1, 2, 3, 4, 6].map((n) => <option key={n}>{n}</option>)}</select></label>
         <label>Meal<select value={type} onChange={(e) => setType(e.target.value)}><option value="">Any</option>{['Breakfast', 'Main', 'Snack'].map((t) => <option key={t}>{t}</option>)}</select></label>
         <button className="plain" onClick={pick}>🎲 Surprise me</button>{surprise && <button className="plain" onClick={() => setSurprise('')}>Show all</button>}
@@ -98,14 +96,17 @@ export default function Cook({ data, update }) {
           return (
             <details key={r.id}>
               <summary><span>{data.favs.includes(r.id) && '★ '}{r.name}{r.changed && <small>Adjusted for your list</small>}<small>{r.need.length ? `Missing ${r.need.length}` : '✓ You have everything'} · {Math.round(v.kcal)} kcal · {Math.round(v.p)} g protein · {r.mins} min</small></span></summary>
-              <ul>{Object.entries(r.items).map(([f, g]) => <li key={f}>{amount(f, g * servings)} {f === 'eggs' ? '' : label(f)} {r.need.includes(f) ? '(missing)' : '✓'}</li>)}</ul>
+              <ul>
+                {Object.entries(r.items).map(([f, g]) => <li key={f}>{amount(f, g * servings)} {f === 'eggs' ? '' : ingredient(f)} {r.need.includes(f) ? '(missing)' : '✓'}</li>)}
+                {r.extras.map((x) => <li key={x[2]}>{extraLine(x, servings)}</li>)}
+              </ul>
               <ol>{(r.changed ? stepsFor(r.items, servings) : r.steps).map((s) => <li key={s}>{s}</li>)}</ol>
               <select aria-label={`Add a food from ${r.name} to foods I don’t eat`} value="" onChange={(e) => exclude(e.target.value)}>
                 <option value="">🚫 I don’t eat…</option>
                 {choices(r.items).map(([entry, text]) => <option key={entry} value={entry}>{text}</option>)}
               </select>
               <button className="plain" onClick={() => update((d) => ({ favs: d.favs.includes(r.id) ? d.favs.filter((n) => n !== r.id) : [...d.favs, r.id] }))}>{data.favs.includes(r.id) ? '★ Remove favourite' : '☆ Make favourite'}</button>
-              <button className="plain" onClick={() => share(`${r.name} (${servings} serving${servings > 1 ? 's' : ''})\n${Object.entries(r.items).map(([f, g]) => `• ${amount(f, g * servings)}${f === 'eggs' ? '' : ` ${label(f)}`}`).join('\n')}\n${(r.changed ? stepsFor(r.items, servings) : r.steps).map((s, n) => `${n + 1}. ${s}`).join('\n')}`)}>Share recipe</button>
+              <button className="plain" onClick={() => share(`${r.name} (${servings} serving${servings > 1 ? 's' : ''})\n${[...Object.entries(r.items).map(([f, g]) => `${amount(f, g * servings)}${f === 'eggs' ? '' : ` ${ingredient(f)}`}`), ...r.extras.map((x) => extraLine(x, servings))].map((l) => `• ${l}`).join('\n')}\n${(r.changed ? stepsFor(r.items, servings) : r.steps).map((s, n) => `${n + 1}. ${s}`).join('\n')}`)}>Share recipe</button>
               <label>How much did you eat?<select value={eaten} onChange={(e) => setEaten(+e.target.value)}><option value={0.5}>Half a serving</option><option value={1}>1 serving</option><option value={1.5}>1½ servings</option><option value={2}>2 servings</option></select></label>
               <button onClick={() => cooked(r)}>I cooked and ate it</button>
               {r.need.length > 0 && <button onClick={() => shop(r)}>Add missing to shopping list</button>}

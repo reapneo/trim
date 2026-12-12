@@ -11,7 +11,7 @@ export function searchList(list, words, limit = 20) {
   if (!wanted.length) return found
   for (const [code, row] of Object.entries(list)) {
     const name = row[0].toLowerCase()
-    if (wanted.every((w) => name.includes(w)) && found.push({ code, ...product(row) }) === limit) break
+    if (row[1] !== '' && wanted.every((w) => name.includes(w)) && found.push({ code, ...product(row) }) === limit) break
   }
   return found
 }

@@ -24,6 +24,8 @@ export const hits = (text, avoid = []) => avoid.filter((a) => pattern(a).test(te
 export const allowed = (items, avoid = []) => Object.keys(items).every((id) => !hits(FOODS[id].name, avoid).length)
 
 export const label = (food) => ({ pb: 'peanut butter', frozen: 'frozen veg', fullmilk: 'full cream milk' })[food] ?? food
+// how it is named in an ingredient list, where the weight needs to say dry or raw
+export const ingredient = (food) => ({ rice: 'brown rice (dry)', lentils: 'lentils (dry)', beans: 'beans (dry)', oats: 'oats (dry)', chicken: 'chicken (raw, no bone)', bread: 'brown bread', oil: 'cooking oil' })[food] ?? label(food)
 
 // What a recipe's "I don't eat" picker offers: each ingredient, then any whole group they fall in.
 export const choices = (items) => [
@@ -115,6 +117,25 @@ export function stepsFor(items, servings = 1) {
   return steps
 }
 
+const WATER_ML = { eggs: 500, potatoes: 500, rice: 250, lentils: 300, beans: 750, oats: 200 }
+
+// The water that stepsFor() asks for.
+export function extrasFor(items) {
+  const ids = Object.keys(items)
+  let ml = ids.reduce((t, f) => t + (WATER_ML[f] || 0), 0)
+  if (ids.some((f) => VEG.includes(f)) && !items.oil) ml += 30
+  return ml ? [[ml, 'ml', 'water']] : []
+}
+
+const FRACTION = { 0.25: '¼', 0.5: '½', 0.75: '¾' }
+export function extraLine([qty, unit, name], servings = 1) {
+  const n = qty * servings
+  const whole = Math.floor(n)
+  const text = FRACTION[n - whole] ? `${whole || ''}${FRACTION[n - whole]}` : `${n}`
+  const units = n > 1 && (unit === 'clove' || unit === 'pinch') ? (unit === 'pinch' ? 'pinches' : 'cloves') : unit
+  return `${text} ${units} ${name}`
+}
+
 export function nameFor(items) {
   const names = Object.keys(items).filter((f) => f !== 'oil').map(noun)
   const text = names.length > 1 ? `${names[0]} with ${list(names.slice(1))}` : names[0] || 'Meal'
@@ -125,7 +146,8 @@ export function nameFor(items) {
 export function dress(recipe, avoid = []) {
   const { items, swaps } = adapt(recipe.items, avoid)
   const changed = swaps.length > 0 || hits(`${recipe.name} ${recipe.steps.join(' ')}`, avoid).length > 0
-  return { ...recipe, id: recipe.name, items, changed, name: changed ? nameFor(items) : recipe.name, steps: changed ? stepsFor(items) : recipe.steps }
+  const extras = (changed ? extrasFor(items) : recipe.extras ?? []).filter(([, , name]) => !hits(name, avoid).length)
+  return { ...recipe, id: recipe.name, items, extras, changed, name: changed ? nameFor(items) : recipe.name, steps: changed ? stepsFor(items) : recipe.steps }
 }
 
 // A one-ingredient dish with that ingredient gone is a different dish, so it is not adapted.
