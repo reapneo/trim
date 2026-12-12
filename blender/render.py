@@ -95,6 +95,9 @@ MUSCLES = {
     "jacks": ["calves", "quads", "shoulders"], "march": ["quads", "lower_abs"], "squat": ["quads", "glutes"],
     "pushup": ["chest", "triceps"], "bridge": ["glutes", "hamstrings"], "deadbug": ["abs"], "revcrunch": ["lower_abs"],
     "plank": ["abs", "obliques", "shoulders"], "climber": ["abs", "quads", "shoulders"], "birddog": ["lower_back", "glutes"],
+    "splitsquat": ["quads", "glutes"], "highknees": ["quads", "lower_abs", "calves"], "punches": ["shoulders", "triceps", "abs"],
+    "kneeup": ["obliques", "abs"], "legout": ["glutes", "obliques"], "sumo": ["quads", "glutes"],
+    "donkey": ["glutes", "hamstrings"], "flutter": ["lower_abs", "quads"],
 }
 # a per-vertex "glow" value, blurred so muscle edges are soft, tints and lights the skin and clothes
 ORANGE = (1, 0.09, 0, 1)
@@ -343,6 +346,43 @@ gA = pose(**four)
 gB = pose(**four, ua_r=reach, la_r=reach, hd_r=None, th_l=kick, ca_l=kick, ft_l=kick)
 gC = pose(**four, ua_l=reach, la_l=reach, hd_l=None, th_r=kick, ca_r=kick, ft_r=kick)
 
+# split squat: feet stay planted front and back while the hips go straight down
+heel_up = (0, -0.75, -0.66)
+hips_hands = dict(ua=(0.5, 0.15, -0.85), la=(-0.55, -0.1, -0.8))
+lA = pose(th_r=(0.04, -0.34, -0.94), ca_r=(0, 0.02, -1), th_l=(0.04, 0.34, -0.94), ca_l=(0, 0.4, -0.92), ft_r=flat, ft_l=heel_up, **hips_hands)
+lB = pose(th_r=(0.05, -1, -0.26), ca_r=(0, 0.04, -1), th_l=(0.04, 0.08, -1), ca_l=(0, 1, -0.16), ft_r=flat, ft_l=(0, -0.62, -0.78), **hips_hands)
+
+def high(side, other):
+    return pose(**{f"th_{side}": (0.03, -1, -0.02), f"ca_{side}": (0, 0.12, -1), f"ua_{other}": (0.15, -0.55, -0.82), f"la_{other}": (0.05, -0.8, 0.6), f"hd_{other}": None,
+                   f"ua_{side}": (0.15, 0.45, -0.88), f"la_{side}": (0.05, -0.7, -0.5)})
+
+guard = dict(ua=(0.16, -0.3, -0.95), la=(-0.3, -0.5, 0.8), th=(0.14, 0, -1), ca=(0.12, 0.02, -1))
+xA = pose(**guard)
+xL = pose(**{**guard, "ua_l": (-0.08, -1, 0.02), "la_l": (-0.08, -1, 0.04)})
+xR = pose(**{**guard, "ua_r": (-0.08, -1, 0.02), "la_r": (-0.08, -1, 0.04)})
+
+ears = dict(ua=(0.95, 0, 0.15), la=(-0.6, -0.05, 0.8))
+kA = pose(**ears)
+kL = pose(**{**ears, "ua_l": (0.55, -0.45, -0.7), "la_l": (-0.45, -0.25, 0.85)}, th_l=(0.45, -0.85, 0.05), ca_l=(0.05, 0.2, -1))
+kR = pose(**{**ears, "ua_r": (0.55, -0.45, -0.7), "la_r": (-0.45, -0.25, 0.85)}, th_r=(0.45, -0.85, 0.05), ca_r=(0.05, 0.2, -1))
+
+arms_wide = dict(ua=(0.75, 0, -0.66), la=(0.75, -0.05, -0.66))
+oA = pose(**arms_wide)
+oL = pose(th_l=(0.68, 0, -0.73), ca_l=(0.68, 0, -0.73), **arms_wide)
+oR = pose(th_r=(0.68, 0, -0.73), ca_r=(0.68, 0, -0.73), **arms_wide)
+
+clasp = dict(ua=(-0.05, -0.55, -0.83), la=(-0.45, -0.75, 0.25))
+qA = pose(th=(0.38, 0, -0.93), ca=(0.3, 0, -0.95), **clasp)
+qB = pose(pitch=22, th=(0.85, -0.45, -0.25), ca=(-0.12, 0.2, -0.97), ft=flat, **clasp)
+
+yL = pose(**four, th_l=(0.05, 0.93, 0.36), ca_l=(0, -0.05, 1), ft_l=(0, 0.9, 0.3))
+yR = pose(**four, th_r=(0.05, 0.93, 0.36), ca_r=(0, -0.05, 1), ft_r=(0, 0.9, 0.3))
+
+flutter = dict(pitch=-90, spine=(0, 1, 0), ft=(0, -1, 0.3), **lie)
+up, low = (0.07, -0.9, 0.5), (0.07, -1, 0.16)
+zA = pose(th_l=up, ca_l=up, th_r=low, ca_r=low, **flutter)
+zB = pose(th_r=up, ca_r=up, th_l=low, ca_l=low, **flutter)
+
 # id: (keyframe loop, frames per step, anchor bones, parts that must both touch the floor, camera azimuth from the front, elevation)
 EXERCISES = {
     "jacks": ([jA, jB, jC, jB], 6, HIPS, None, 18, 8),  # airborne between feet-together and feet-apart, see HOPS
@@ -355,9 +395,17 @@ EXERCISES = {
     "revcrunch": ([rA, rB], 20, HIPS, None, 80, 16),
     "plank": ([pA, pB], 24, HANDS, ("forearms", "feet"), 76, 10),
     "climber": ([mA, mM, mB, mM], 6, HANDS, ("hands", "feet"), 74, 12),
+    "splitsquat": ([lA, lB], 20, ("foot_r",), None, 70, 10),
+    "highknees": ([high("l", "r"), wA, high("r", "l"), wA], 5, HIPS, None, 40, 8),
+    "punches": ([xA, xL, xA, xR], 7, FEET, None, 45, 8),
+    "kneeup": ([kA, kL, kA, kR], 12, HIPS, None, 20, 8),
+    "legout": ([oA, oL, oA, oR], 14, HIPS, None, 10, 8),
+    "sumo": ([qA, qB], 20, FEET, None, 20, 10),
+    "donkey": ([gA, yL, gA, yR], 14, HIPS, ("hands", "knees"), 74, 14),
+    "flutter": ([zA, zB], 10, HIPS, None, 75, 18),
 }
 
-HOPS = {"jacks": (0.11, 12)}  # (jump height in m, frames per jump)
+HOPS = {"jacks": (0.11, 12), "highknees": (0.05, 10)}  # (jump height in m, frames per jump)
 STEPS = {"climber": "lrrl"}  # which leg travels in each keyframe step; it is picked up instead of dragged
 
 

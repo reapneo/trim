@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { targets, stalled, planKcal, shoppingList, streak, week, ageFrom } from './calc.js'
-import { PLAN, EXERCISES, routine } from './data.js'
+import { PLAN, EXERCISES, WORKOUTS, routine } from './data.js'
 import { nutrition } from './calc.js'
 
 const woman = { sex: 'female', age: 30, height: 165, weight: 80, goal: 65 }
@@ -52,6 +52,10 @@ test('back-friendly routine', () => {
   const ids = routine(true).map((e) => e.id)
   assert.ok(ids.includes('birddog') && !['jacks', 'revcrunch', 'climber'].some((x) => ids.includes(x)))
   assert.equal(routine(false).length, 8)
+  for (let n = 0; n < WORKOUTS.length; n++) {
+    assert.ok(routine(false, n).length >= 7 && routine(true, n).length >= 5)
+    assert.ok(routine(true, n).every((e) => !e.hardOnBack))
+  }
   const mouth = ['slide', 'suction', 'backdown', 'aah'].map((x) => `mouth-${x}`)
   for (const id of [...EXERCISES.map((e) => e.id), ...mouth]) assert.ok(existsSync(`public/anim/${id}.webp`), id)
 })

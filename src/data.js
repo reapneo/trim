@@ -62,6 +62,25 @@ export const EXERCISES = [
   { id: 'revcrunch', name: 'Reverse crunch', does: 'Lower abs', muscles: 'Lower belly', tip: 'Curl your hips up slowly. Do not swing your legs.', hardOnBack: true },
   { id: 'plank', name: 'Forearm plank', does: 'Whole core', muscles: 'Belly, sides, shoulders', tip: 'Elbows under shoulders, squeeze belly and bum, keep breathing.', backTip: 'Rest on your knees and hold for 10 seconds at a time.' },
   { id: 'climber', name: 'Mountain climbers', does: 'Core and cardio', muscles: 'Belly, front thighs, shoulders', tip: 'Hips level. Slow steps are fine.', hardOnBack: true },
+  { id: 'highknees', name: 'High knees', does: 'Fast calorie burner', muscles: 'Front thighs, lower belly, calves', tip: 'Drive knees up to hip height, stay on the balls of your feet. Walk it if you need to.', hardOnBack: true },
+  { id: 'punches', name: 'Standing punches', does: 'Tones arms and burns energy', muscles: 'Shoulders, arms, belly', tip: 'Soft knees, tight belly, punch straight ahead and pull back fast.' },
+  { id: 'splitsquat', name: 'Split squats', does: 'Tones thighs and bum, one side at a time', muscles: 'Front thighs, bum', tip: 'Feet stay put, lower the back knee towards the floor. Swap legs halfway.', backTip: 'Go a quarter of the way down and hold a chair.' },
+  { id: 'sumo', name: 'Sumo squats', does: 'Inner thighs and bum', muscles: 'Thighs, bum', tip: 'Feet wide, toes slightly out, knees push out over your toes.', backTip: 'Go half way down only.' },
+  { id: 'legout', name: 'Side leg raises', does: 'Shapes hips and waist', muscles: 'Side of bum, waist', tip: 'Stand tall, lift the leg sideways without leaning. Alternate sides.', backTip: 'Hold a chair and lift lower.' },
+  { id: 'kneeup', name: 'Standing knee-to-elbow', does: 'Works the waist without lying down', muscles: 'Sides of belly, front belly', tip: 'Bring knee and elbow towards each other, breathe out as you crunch.', backTip: 'Small movement, no twisting.' },
+  { id: 'donkey', name: 'Donkey kicks', does: 'Lifts and tones the bum', muscles: 'Bum, back of thighs', tip: 'Knee stays bent, push your heel to the ceiling, back stays flat.', backTip: 'Lift only until your back wants to arch.' },
+  { id: 'flutter', name: 'Flutter kicks', does: 'Lower belly', muscles: 'Lower belly, front thighs', tip: 'Lower back stays on the floor. Lift legs higher if it lifts.', hardOnBack: true },
 ]
 
-export const routine = (backCare) => EXERCISES.filter((e) => (backCare ? !e.hardOnBack : !e.backOnly))
+// Four different workouts so the days are not all the same.
+export const WORKOUTS = [
+  { name: 'Full body', ids: ['jacks', 'march', 'squat', 'pushup', 'bridge', 'deadbug', 'birddog', 'revcrunch', 'plank', 'climber'] },
+  { name: 'Belly focus', ids: ['march', 'highknees', 'kneeup', 'deadbug', 'flutter', 'birddog', 'revcrunch', 'plank', 'climber'] },
+  { name: 'Legs and bum', ids: ['jacks', 'march', 'splitsquat', 'sumo', 'donkey', 'legout', 'birddog', 'bridge', 'squat'] },
+  { name: 'Cardio burn', ids: ['jacks', 'march', 'highknees', 'punches', 'kneeup', 'sumo', 'birddog', 'pushup', 'climber'] },
+]
+
+export const routine = (backCare, n = 0) => {
+  const byId = Object.fromEntries(EXERCISES.map((e) => [e.id, e]))
+  return WORKOUTS[n % WORKOUTS.length].ids.map((id) => byId[id]).filter((e) => (backCare ? !e.hardOnBack : !e.backOnly))
+}
