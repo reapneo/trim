@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { guessFood, missing, cook } from './pantry.js'
+import { guessFood, missing, cook, tickFor, eatFromKitchen } from './pantry.js'
 import { RECIPES } from './recipes.js'
 import { FOODS } from './data.js'
 
@@ -29,4 +29,16 @@ test('every recipe is complete', () => {
     assert.ok(r.mins > 0 && r.steps.length, r.name)
     for (const food of Object.keys(r.items)) assert.ok(FOODS[food], `${r.name}: ${food}`)
   }
+})
+
+test('scanned items tick the list and finished ones untick', () => {
+  const extra = [{ id: 'x', name: 'Bananas' }, { id: 'y', name: 'Dish soap' }]
+  assert.deepEqual(tickFor('rice', 'Tastic Brown Rice', extra), ['rice'])
+  assert.deepEqual(tickFor('fullmilk', 'Clover Full Cream Milk', extra), ['fullmilk', 'milk'])
+  assert.deepEqual(tickFor('bananas', 'Loose bananas', extra), ['bananas', 'x'])
+  assert.deepEqual(tickFor('', 'dish soap', extra), ['y'])
+  const after = eatFromKitchen({ pantry: [{ id: 1, food: 'oats', grams: 50 }, { id: 2, food: 'fullmilk', grams: 500 }], ticked: { oats: true, milk: true } }, { oats: 50, milk: 200 })
+  assert.deepEqual(after.ticked, { milk: true })
+  assert.deepEqual(after.pantry, [{ id: 2, food: 'fullmilk', grams: 300 }])
+  assert.deepEqual(missing([{ id: 1, food: 'fullmilk', grams: 500 }], { fullmilk: 200 }), [])
 })

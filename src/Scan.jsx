@@ -6,7 +6,7 @@ import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
 import { saProducts, find as findSaved, searchList, sameMaker, estimate } from './offline.js'
 import { swap, rate, healthier, staple } from './swap.js'
-import { guessFood } from './pantry.js'
+import { guessFood, tickFor } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { hits, replacement } from './avoid.js'
 import { parseLabel } from './label.js'
@@ -169,25 +169,33 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const stillGuess = !!found?.estimated && Number(kcal) === found.kcal
   const remember = (d) => (kcal === '' ? d.products : { ...d.products, [cacheKey(code)]: { name, kcal: Number(kcal), p: Number(p) || 0, serving: Number(grams) || 100, tags: found?.tags, pack: Number(pack) || '', estimated: stillGuess ? found.estimated : undefined } })
 
-  const bought = () => {
+  const before = () => ({ pantry: data.pantry, bought: data.bought, ticked: data.ticked, log: data.log })
+  // tick the shopping list, and say which lines were ticked
+  const tick = () => {
+    const ids = tickFor(FOODS[itemId] ? itemId : '', name, data.extra)
+    if (itemId && !ids.includes(itemId)) ids.push(itemId)
+    const names = ids.map((id) => FOODS[id]?.name || data.extra.find((x) => x.id === id)?.name)
+    return { ids, said: ids.length ? ` Ticked on your list: ${[...new Set(names)].join(', ')}.` : ' It is not on your shopping list, so nothing was ticked.' }
+  }
+  const save = (purchase) => {
+    const { ids, said } = tick()
+    const old = before()
     update((d) => ({
       products: remember(d),
       pantry: [stock(), ...d.pantry],
-      bought: [{ id: crypto.randomUUID(), date: today(), code, name: name || `Barcode ${code}`, price: Number(price) || 0 }, ...d.bought],
-      ticked: itemId ? { ...d.ticked, [itemId]: true } : d.ticked,
+      ticked: { ...d.ticked, ...Object.fromEntries(ids.map((id) => [id, true])) },
+      ...(purchase && { bought: [{ id: crypto.randomUUID(), date: today(), code, name: name || `Barcode ${code}`, price: Number(price) || 0 }, ...d.bought] }),
     }))
-    onDone('Added to your shopping and your kitchen.')
+    onDone(`${purchase ? 'Added to your shopping and your kitchen.' : 'Added to your kitchen.'}${said}`, old)
   }
-
-  const have = () => {
-    update((d) => ({ products: remember(d), pantry: [stock(), ...d.pantry] }))
-    onDone('Added to your kitchen. See the Cook tab.')
-  }
+  const bought = () => save(true)
+  const have = () => save(false)
 
   const ate = () => {
+    const old = before()
     update((d) => ({ products: remember(d) }))
     addLog(update, `${name}, ${grams} g`, (kcal * grams) / 100, ((Number(p) || 0) * grams) / 100)
-    onDone('Added to today’s food.')
+    onDone('Added to today’s food.', old)
   }
 
   const canEat = name && kcal !== '' && grams > 0
@@ -289,6 +297,7 @@ export default function Scan({ data, update }) {
   const find = async (code, skipSaved) => {
     setCamera(false)
     setItem(null)
+    setUndo(null)
     if (!validBarcode(code)) return setStatus('That number is not a valid barcode, so a digit is probably wrong. Check it against the one printed under the bars.')
     update((d) => ({ recent: [code, ...d.recent.filter((c) => c !== code)].slice(0, 6) }))
     const saved = !skipSaved && data.products[cacheKey(code)]
@@ -316,12 +325,13 @@ export default function Scan({ data, update }) {
     find(code, true)
   }
 
-  const done = (message) => { setItem(null); setStatus(message) }
+  const [undo, setUndo] = useState(null)
+  const done = (message, old) => { setItem(null); setStatus(message); setUndo(old || null) }
 
   return (
     <>
       <h1>Scan food</h1>
-      {status && <p className="note" role="status">{status}</p>}
+      {status && <p className="note" role="status">{status}{' '}{undo && <button className="plain" onClick={() => { update(() => undo); setUndo(null); setStatus('Undone.') }}>Undo</button>}</p>}
       {item ? (
         <Product key={item.code} {...item} data={data} update={update} onDone={done} onForget={forget} />
       ) : (

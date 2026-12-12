@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { today, portion, shoppingList } from './calc.js'
+import { amount } from './avoid.js'
 
 export async function share(text) {
   try {
@@ -19,6 +20,13 @@ export default function Shop({ data, update, goals }) {
   monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7))
   const spent = data.bought.filter((b) => b.date >= monday.toLocaleDateString('en-CA')).reduce((t, b) => t + b.price, 0)
 
+  const left = items.filter((i) => !data.ticked[i.id]).length
+  const atHome = (id) => {
+    const have = data.pantry.filter((p) => p.food === id || (id === 'milk' && p.food === 'fullmilk'))
+    if (!have.length) return ''
+    return have.some((p) => p.grams == null) ? 'At home: some' : `At home: ${amount(id, have.reduce((t, p) => t + p.grams, 0))}`
+  }
+
   const add = (e) => {
     e.preventDefault()
     update((d) => ({ extra: [...d.extra, { id: crypto.randomUUID(), name, aisle: 'My extras', amount: '' }] }))
@@ -29,13 +37,14 @@ export default function Shop({ data, update, goals }) {
     <>
       <h1>Shopping list</h1>
       <p className="hint">Cheap foods for 7 days of your meal plan, one person. Works with no signal.</p>
+      <p role="status"><b>{left ? `${left} of ${items.length} still to buy` : 'You have everything on the list 🎉'}</b></p>
       {aisles.map((a) => (
         <section key={a}>
           <h2>{a}</h2>
-          {items.filter((i) => i.aisle === a).map((i) => (
+          {items.filter((i) => i.aisle === a).sort((x, y) => !!data.ticked[x.id] - !!data.ticked[y.id]).map((i) => (
             <label key={i.id} className={data.ticked[i.id] ? 'check done' : 'check'}>
               <input type="checkbox" checked={!!data.ticked[i.id]} onChange={() => update((d) => ({ ticked: { ...d.ticked, [i.id]: !d.ticked[i.id] } }))} />
-              <span>{i.name}{i.buy && <small style={{ display: 'block' }}>{i.buy}</small>}</span>
+              <span>{i.name}{i.buy && <small style={{ display: 'block' }}>{i.buy}</small>}{atHome(i.id) && <small style={{ display: 'block' }}>{atHome(i.id)}</small>}</span>
               {data.extra.some((x) => x.id === i.id) ? <input className="mini" style={{ width: 80 }} aria-label={`Amount of ${i.name}`} placeholder="amount" value={i.amount} onChange={(e) => update((d) => ({ extra: d.extra.map((x) => (x.id === i.id ? { ...x, amount: e.target.value } : x)) }))} /> : <small>{i.amount}</small>}
               {data.extra.some((x) => x.id === i.id) && <button className="plain" aria-label={`Remove ${i.name}`} onClick={(e) => { e.preventDefault(); update((d) => ({ extra: d.extra.filter((x) => x.id !== i.id) })) }}>✕</button>}
             </label>

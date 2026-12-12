@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
 import { nutrition, today } from './calc.js'
-import { missing, cook } from './pantry.js'
+import { missing, eatFromKitchen } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { dress, stepsFor, choices, keeps, amount, ingredient, extraLine } from './avoid.js'
 import { mealType } from './calc.js'
@@ -34,7 +34,7 @@ export default function Cook({ data, update }) {
   const cooked = (r) => {
     const v = nutrition(r.items)
     addLog(update, r.name, v.kcal * eaten, v.p * eaten)
-    update((d) => ({ pantry: cook(d.pantry, r.items, servings) }))
+    update((d) => eatFromKitchen(d, r.items, servings))
     alert(`Logged ${eaten === 0.5 ? 'half a serving' : `${eaten} serving${eaten > 1 ? 's' : ''}`} for you and updated your kitchen.`)
   }
 

@@ -85,7 +85,7 @@ const NOUN = { pb: 'peanut butter', frozen: 'frozen vegetables', fullmilk: 'full
 const noun = (food) => NOUN[food] ?? food
 
 export const amount = (food, g) =>
-  g == null ? 'some' : food === 'eggs' ? `${Math.round((g / 55) * 10) / 10} eggs` : `${Math.round(g)} ${food === 'milk' || food === 'fullmilk' ? 'ml' : 'g'}`
+  g == null ? 'some' : food === 'eggs' ? `${Math.round((g / 55) * 10) / 10} egg${g === 55 ? '' : 's'}` : `${Math.round(g)} ${food === 'milk' || food === 'fullmilk' ? 'ml' : 'g'}`
 
 const q = (food, g) => (food === 'eggs' ? amount(food, g) : `${amount(food, g)} ${noun(food)}`)
 const list = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0])

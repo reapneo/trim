@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
-import { dress, keeps, hits, mealPlan, amount, ingredient } from './avoid.js'
+import { missing, eatFromKitchen } from './pantry.js'
+import { dress, keeps, hits, mealPlan, amount, ingredient, stepsFor, extrasFor, extraLine } from './avoid.js'
 import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf, portion } from './calc.js'
 
 export const addLog = (update, name, kcal, p, meal = mealOf()) =>
   update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), meal, name, kcal: Math.round(kcal), p: Math.round(p) }] }))
 
 const HABITS = ['Logged everything I ate', 'Walked 30+ min / 8 000 steps', 'Protein at every meal', '2 litres of water', 'Slept 7+ hours']
+
+// shop and scale friendly: whole eggs, everything else to the nearest 5 g
+const rounded = (food, g) => (food === 'eggs' ? Math.max(1, Math.round(g / 55)) * 55 : Math.max(5, Math.round(g / 5) * 5))
 
 // The meal plan for one weekday (0 = Monday), with amounts matched to the calorie target.
 export function DayMeals({ data, update, goals, day }) {
@@ -16,14 +20,29 @@ export function DayMeals({ data, update, goals, day }) {
     if (!meal) return null
     const [name, items] = meal
     const v = nutrition(items)
+    const scaled = Object.fromEntries(Object.entries(items).map(([f, g]) => [f, rounded(f, g * factor)]))
+    const need = missing(data.pantry, scaled)
+    const eaten = data.log.some((e) => e.date === today() && e.name === name)
+    const ate = () => {
+      addLog(update, name, v.kcal * factor, v.p * factor)
+      update((d) => eatFromKitchen(d, scaled))
+    }
     return (
-      <div key={i + name} className="item">
-        <span>
-          <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
-          <small>{Object.entries(items).map(([f, g]) => `${amount(f, f === 'eggs' ? Math.max(1, Math.round((g * factor) / 55)) * 55 : g * factor)}${f === 'eggs' ? '' : ` ${ingredient(f)}`}`).join(', ')}</small>
-          <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
-        </span>
-        <button onClick={() => addLog(update, name, v.kcal * factor, v.p * factor)}>{data.log.some((e) => e.date === today() && e.name === name) ? '✓ Eaten' : 'Ate it'}</button>
+      <div key={i + name}>
+        <div className="item">
+          <span>
+            <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
+            <small>{Object.entries(scaled).map(([f, g]) => `${amount(f, g)}${f === 'eggs' ? '' : ` ${ingredient(f)}`}`).join(', ')}</small>
+            <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
+            {data.pantry.length > 0 && !eaten && <small>{need.length ? `To get: ${need.map(ingredient).join(', ')}` : '✓ You have it all'}</small>}
+          </span>
+          <button onClick={ate}>{eaten ? '✓ Eaten' : 'Ate it'}</button>
+        </div>
+        <details>
+          <summary>How to make it</summary>
+          {extrasFor(scaled).map((x) => <p key={x[2]} className="hint">Also: {extraLine(x)}</p>)}
+          <ol>{stepsFor(scaled).map((s) => <li key={s}>{s}</li>)}</ol>
+        </details>
       </div>
     )
   })
@@ -92,6 +111,10 @@ export default function Today({ data, update, goals }) {
       return { habits: { ...d.habits, [date]: next }, days }
     })
 
+  const weekday = (new Date().getDay() + 6) % 7
+  const soak = mealPlan(data.avoid)[(weekday + 1) % 7].reduce((t, m) => t + (m?.[1].beans || 0), 0) * portion(goals.kcal)
+  const expiring = data.pantry.filter((i) => i.useBy && (Date.parse(i.useBy) - Date.parse(date)) / 864e5 <= 3)
+
   const dishes = RECIPES.filter((r) => keeps(r.items, data.avoid)).map((r) => dress(r, data.avoid))
   const fits = left >= 100 ? bestFit(dishes, left) : null
   const dish = dishes.find((d) => d.id === food)
@@ -128,7 +151,9 @@ export default function Today({ data, update, goals }) {
 
       <section>
         <h2>What to eat today</h2>
-        <DayMeals data={data} update={update} goals={goals} day={(new Date().getDay() + 6) % 7} />
+        {expiring.length > 0 && <p className="note">Use soon or check the date: {expiring.map((i) => `${i.name} (${i.useBy})`).join(', ')}.</p>}
+        <DayMeals data={data} update={update} goals={goals} day={weekday} />
+        {soak > 0 && <p className="note">Tonight: soak {Math.round(soak / 5) * 5} g dry beans for tomorrow.</p>}
         <p className="hint">These four are your whole day. Water, black coffee and tea are free.</p>
       </section>
 

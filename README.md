@@ -20,6 +20,8 @@ General information, not medical advice.
 
 ## Features at a glance
 
+- Scanning “I have it at home” or “I bought it” ticks the shopping list; finished foods come back onto it.
+- Today shows the day’s meals with amounts, how to make them and what you still need.
 - Not found? Photograph the nutrition table and the app reads calories and protein from it, on the phone.
 
 Food scanning (offline South African list, Open Food Facts, USDA) with healthy/unhealthy tags and healthier alternatives, meals log, water, walking, waist and weight tracking with trend, recipes from what is in your kitchen, don't-eat list with replacements, shopping list with budget, animated workouts with back-care mode, Garmin CSV import and live heart rate (Web Bluetooth), backup and CSV export. All data stays on the phone.
