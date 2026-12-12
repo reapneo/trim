@@ -1,4 +1,5 @@
 import test from 'node:test'
+import { serving } from './calc.js'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { targets, stalled, planKcal, shoppingList, streak, week, ageFrom } from './calc.js'
@@ -93,4 +94,10 @@ test('meal types, best fit and excluded protein ideas', () => {
   assert.deepEqual(['Oats with milk and banana', 'Yoghurt cup', 'Chicken and vegetable soup'].map(mealType), ['Breakfast', 'Snack', 'Main'])
   assert.equal(bestFit([{ items: { oats: 100 } }, { items: { tuna: 100 } }, { items: { oil: 100 } }], 400).items.tuna, 100)
   assert.ok(!proteinFix(50, (n) => /tuna/i.test(n)).some((s) => /tuna/.test(s)))
+})
+
+test('a meal shows the calories of the amounts it shows', () => {
+  const m = serving({ eggs: 110, oats: 33 }, 1.19)
+  assert.deepEqual(m.scaled, { eggs: 110, oats: 40 })
+  assert.equal(m.kcal, nutrition(m.scaled).kcal)
 })

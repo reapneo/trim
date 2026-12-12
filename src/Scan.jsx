@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BrowserMultiFormatReader } from '@zxing/browser'
 import { DecodeHintType, BarcodeFormat } from '@zxing/library'
 import { FOODS } from './data.js'
-import { today } from './calc.js'
+import { today, shoppingList } from './calc.js'
 import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
 import { saProducts, find as findSaved, searchList, sameMaker, estimate } from './offline.js'
 import { swap, rate, healthier, staple } from './swap.js'
@@ -174,8 +174,9 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const tick = () => {
     const ids = tickFor(FOODS[itemId] ? itemId : '', name, data.extra)
     if (itemId && !ids.includes(itemId)) ids.push(itemId)
-    const names = ids.map((id) => FOODS[id]?.name || data.extra.find((x) => x.id === id)?.name)
-    return { ids, said: ids.length ? ` Ticked on your list: ${[...new Set(names)].join(', ')}.` : ' It is not on your shopping list, so nothing was ticked.' }
+    const listed = new Set(shoppingList(1, data.avoid).map((i) => i.id))
+    const names = ids.map((id) => (listed.has(id) ? FOODS[id].name : data.extra.find((x) => x.id === id)?.name)).filter(Boolean)
+    return { ids, said: names.length ? ` Ticked on your list: ${[...new Set(names)].join(', ')}.` : ' It is not on your shopping list, so nothing was ticked.' }
   }
   const save = (purchase) => {
     const { ids, said } = tick()

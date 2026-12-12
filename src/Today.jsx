@@ -3,15 +3,12 @@ import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
 import { missing, eatFromKitchen } from './pantry.js'
 import { dress, keeps, hits, mealPlan, amount, ingredient, stepsFor, extrasFor, extraLine } from './avoid.js'
-import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf, portion } from './calc.js'
+import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf, portion, serving } from './calc.js'
 
 export const addLog = (update, name, kcal, p, meal = mealOf()) =>
   update((d) => ({ log: [...d.log, { id: crypto.randomUUID(), date: today(), meal, name, kcal: Math.round(kcal), p: Math.round(p) }] }))
 
 const HABITS = ['Logged everything I ate', 'Walked 30+ min / 8 000 steps', 'Protein at every meal', '2 litres of water', 'Slept 7+ hours']
-
-// shop and scale friendly: whole eggs, everything else to the nearest 5 g
-const rounded = (food, g) => (food === 'eggs' ? Math.max(1, Math.round(g / 55)) * 55 : Math.max(5, Math.round(g / 5) * 5))
 
 // The meal plan for one weekday (0 = Monday), with amounts matched to the calorie target.
 export function DayMeals({ data, update, goals, day }) {
@@ -19,12 +16,11 @@ export function DayMeals({ data, update, goals, day }) {
   return mealPlan(data.avoid)[day].map((meal, i) => {
     if (!meal) return null
     const [name, items] = meal
-    const v = nutrition(items)
-    const scaled = Object.fromEntries(Object.entries(items).map(([f, g]) => [f, rounded(f, g * factor)]))
+    const { scaled, ...v } = serving(items, factor)
     const need = missing(data.pantry, scaled)
     const eaten = data.log.some((e) => e.date === today() && e.name === name)
     const ate = () => {
-      addLog(update, name, v.kcal * factor, v.p * factor)
+      addLog(update, name, v.kcal, v.p)
       update((d) => eatFromKitchen(d, scaled))
     }
     return (
@@ -33,7 +29,7 @@ export function DayMeals({ data, update, goals, day }) {
           <span>
             <b>{['Breakfast', 'Lunch', 'Supper', 'Snack'][i]}:</b> {name}
             <small>{Object.entries(scaled).map(([f, g]) => `${amount(f, g)}${f === 'eggs' ? '' : ` ${ingredient(f)}`}`).join(', ')}</small>
-            <small>{Math.round(v.kcal * factor)} kcal · {Math.round(v.p * factor)} g protein</small>
+            <small>{Math.round(v.kcal)} kcal · {Math.round(v.p)} g protein</small>
             {data.pantry.length > 0 && !eaten && <small>{need.length ? `To get: ${need.map(ingredient).join(', ')}` : '✓ You have it all'}</small>}
           </span>
           <button onClick={ate}>{eaten ? '✓ Eaten' : 'Ate it'}</button>

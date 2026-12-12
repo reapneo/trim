@@ -47,6 +47,15 @@ export function targets(profile, weights = []) {
   }
 }
 
+// shop and scale friendly: whole eggs, everything else to the nearest 5 g
+const rounded = (food, g) => (food === 'eggs' ? Math.max(1, Math.round(g / 55)) * 55 : Math.max(5, Math.round(g / 5) * 5))
+
+// A meal scaled to the person: the amounts to show and the calories of exactly those amounts.
+export const serving = (items, factor) => {
+  const scaled = Object.fromEntries(Object.entries(items).map(([f, g]) => [f, rounded(f, g * factor)]))
+  return { scaled, ...nutrition(scaled) }
+}
+
 // Portion multiplier so the meal plan matches the calorie target.
 export const portion = (kcal) => Math.min(1.6, Math.max(0.8, kcal / planKcal))
 
