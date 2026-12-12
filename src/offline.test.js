@@ -27,3 +27,13 @@ test('suggests products from the same maker by barcode prefix', () => {
   assert.deepEqual(sameMaker(list, '6001068013333').map((p) => p.name), ['Koo Beans · Koo', 'Koo Peas · Koo'])
   assert.deepEqual(sameMaker(list, '6007777777777'), [])
 })
+
+import { estimate } from './offline.js'
+
+test('estimates calories only from near-identical names that agree', () => {
+  const list = { 1: ['Full Cream Milk 2L · Clover', 64, 3.3], 2: ['Full cream milk · Parmalat', 62, 3.2], 3: ['Dark roast coffee · Jacobs', 2, 0], 4: ['Chocolate slab mint · A', 500, 5], 5: ['Chocolate slab mint · B', 90, 1], 6: ['Full cream milk · X', '', 0] }
+  assert.equal(estimate(list, 'Full Cream Milk · Fair Cape', '6').kcal, 64)
+  assert.equal(estimate(list, 'Mint chocolate slab', '9'), null) // the matches disagree
+  assert.equal(estimate(list, 'Mars · Mars', '9'), null)
+  assert.equal(estimate(list, 'Tomato soup mix', '9'), null)
+})

@@ -4,7 +4,7 @@ import { DecodeHintType, BarcodeFormat } from '@zxing/library'
 import { FOODS } from './data.js'
 import { today } from './calc.js'
 import { lookup, search, cacheKey, inStore, validBarcode } from './lookup.js'
-import { saProducts, find as findSaved, searchList, sameMaker } from './offline.js'
+import { saProducts, find as findSaved, searchList, sameMaker, estimate } from './offline.js'
 import { swap, rate, healthier } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
@@ -146,7 +146,8 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const itemId = match ?? (guessFood(name) || data.extra.find((i) => i.name.toLowerCase() === name.toLowerCase())?.id || '')
   const stock = () => ({ id: crypto.randomUUID(), food: FOODS[itemId] ? itemId : '', name: name || `Barcode ${code}`, grams: Number(pack) || null })
 
-  const remember = (d) => (kcal === '' ? d.products : { ...d.products, [cacheKey(code)]: { name, kcal: Number(kcal), p: Number(p) || 0, serving: Number(grams) || 100, tags: found?.tags, pack: Number(pack) || '' } })
+  const stillGuess = !!found?.estimated && Number(kcal) === found.kcal
+  const remember = (d) => (kcal === '' ? d.products : { ...d.products, [cacheKey(code)]: { name, kcal: Number(kcal), p: Number(p) || 0, serving: Number(grams) || 100, tags: found?.tags, pack: Number(pack) || '', estimated: stillGuess ? found.estimated : undefined } })
 
   const bought = () => {
     update((d) => ({
@@ -193,6 +194,7 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
       {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}
       {busy && <p className="note" role="alert">The food database did not answer, so this may just be a busy moment. <button onClick={() => onForget(code)}>Try again</button></p>}
       {!found && !busy && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
+      {stillGuess && <p className="note" role="alert"><b>These calories are an estimate</b>, taken from {found.estimated} similar product{found.estimated > 1 ? 's' : ''}. Check the label and change them if it differs.</p>}
       {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Copy it from the label once and the app remembers it.</p>}
       {(!found || found.kcal === '') && (
         <label>No label? Use a similar food<select value="" onChange={(e) => { const f = FOODS[e.target.value]; if (f) { setKcal(f.kcal); setP(f.p); if (!name) setName(f.name); setMatch(e.target.value) } }}>
@@ -271,11 +273,17 @@ export default function Scan({ data, update }) {
     setStatus('Looking it up…')
     const listed = !inStore(code) && findSaved(await saProducts(), code)
     if (listed && listed.kcal !== '') { setStatus(''); return setItem({ code, found: listed }) }
+    // no calories anywhere: fill in an estimate from near-identical products, marked as one
+    const guess = async (found) => {
+      if (!found || found.kcal !== '') return found
+      const e = estimate(await saProducts(), found.name, code)
+      return e ? { ...found, kcal: e.kcal, p: e.p, estimated: e.count } : found
+    }
     try {
       const online = await lookup(code)
-      setItem({ code, found: listed && !(online && online.kcal !== '') ? listed : online })
+      setItem({ code, found: await guess(listed && !(online && online.kcal !== '') ? listed : online) })
     } catch {
-      setItem(listed ? { code, found: listed } : { code, found: null, offline: !navigator.onLine, busy: navigator.onLine })
+      setItem(listed ? { code, found: await guess(listed) } : { code, found: null, offline: !navigator.onLine, busy: navigator.onLine })
     }
     setStatus('')
   }

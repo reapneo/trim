@@ -35,3 +35,25 @@ export function sameMaker(list, code, limit = 4) {
   }
   return []
 }
+
+const words = (name) => new Set(name.split(' · ')[0].toLowerCase().replace(/\b\d+([.,]\d+)?\s*(g|kg|ml|l|x)?\b/g, ' ').match(/[a-zà-ÿ]{3,}/g) || [])
+const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]
+
+// Calories for a product listed without any, taken from products with a near-identical name. Never a label value.
+// Returns null unless the matches agree with each other, so a wrong guess is rarer than no guess.
+export function estimate(list, name, code) {
+  const mine = words(name)
+  if (mine.size < 2) return null // one word ("Original", "Mars") says too little
+  const close = []
+  for (const [c, row] of Object.entries(list)) {
+    if (c === code || row[1] === '') continue
+    const other = words(row[0])
+    let shared = 0
+    for (const w of mine) if (other.has(w)) shared++
+    if (shared / (mine.size + other.size - shared) >= 0.6) close.push(row)
+  }
+  if (!close.length) return null
+  const kcal = median(close.map((r) => r[1]))
+  if (close.filter((r) => Math.abs(r[1] - kcal) <= kcal * 0.2 + 10).length < close.length * 0.7) return null
+  return { kcal, p: median(close.map((r) => r[2])), count: close.length }
+}
