@@ -9,6 +9,8 @@ import { swap, rate, healthier, staple } from './swap.js'
 import { guessFood } from './pantry.js'
 import { addLog } from './Today.jsx'
 import { hits, replacement } from './avoid.js'
+import { parseLabel } from './label.js'
+import { readLabel } from './ocr.js'
 
 // Only food barcodes: looking for every kind of code took about six times longer per camera frame.
 const HINTS = new Map([[DecodeHintType.TRY_HARDER, true], [DecodeHintType.POSSIBLE_FORMATS, [BarcodeFormat.EAN_13, BarcodeFormat.EAN_8, BarcodeFormat.UPC_A, BarcodeFormat.UPC_E]]])
@@ -140,6 +142,24 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const [grams, setGrams] = useState(found?.serving || 100)
   const [price, setPrice] = useState('')
   const [kj, setKj] = useState('')
+  const [reading, setReading] = useState('')
+
+  const scanLabel = async (e) => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    setReading('Reading the label… the first time takes longer.')
+    try {
+      const values = parseLabel(await readLabel(file))
+      if (!values) return setReading('Could not read it. Fill the frame with the table, flat and well lit, or type the figures.')
+      setKcal(values.kcal)
+      setP(values.p ?? '')
+      setKj('')
+      setReading(`Read ${values.kcal} kcal${values.p === null ? ', but not the protein' : ` and ${values.p} g protein`} per 100 g. Check this against the label, give it a name, then tap a button below to save it.`)
+    } catch {
+      setReading('The label reader could not start. The first use needs signal; after that it works without.')
+    }
+  }
   const list = [...Object.entries(FOODS).map(([id, f]) => ({ id, name: f.name })), ...data.extra]
   const [pack, setPack] = useState(found?.pack || '')
   const [match, setMatch] = useState(null)
@@ -194,9 +214,9 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
       {excluded.length > 0 && <p className="note" role="alert"><b>⚠️ On your don’t-eat list: {excluded.join(', ')}</b>{instead && <><br />Use {FOODS[instead].name.toLowerCase()} instead.</>}<br />This is a name match, not an allergy check. Read the label.</p>}
       {!found && inStore(code) && <p className="note">This is a shop’s own label for weighed or deli food, which no database has. Fill in the name and kcal once and the app remembers it, whatever the price next time.</p>}
       {busy && <p className="note" role="alert">The food database did not answer, so this may just be a busy moment. <button onClick={() => onForget(code)}>Try again</button></p>}
-      {!found && !busy && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Type it in once and the app remembers it.'}</p>}
+      {!found && !busy && !inStore(code) && <p className="note">{offline ? 'No signal. You can still mark it as bought, and scan again later for the nutrition.' : 'The barcode was read, but this product is not in the databases. Photograph its nutrition table below, or type it in, and the app remembers it.'}</p>}
       {stillGuess && <p className="note" role="alert"><b>These calories are an estimate</b>, taken from {found.estimated} similar product{found.estimated > 1 ? 's' : ''}. Check the label and change them if it differs.</p>}
-      {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Copy it from the label once and the app remembers it.</p>}
+      {found?.kcal === '' && <p className="note">Found, but its nutrition is missing. Photograph the label below, or type it in, and the app remembers it.</p>}
       {(!found || found.kcal === '') && (
         <label>No label? Use a similar food<select value="" onChange={(e) => { const f = FOODS[e.target.value]; if (f) { setKcal(f.kcal); setP(f.p); if (!name) setName(f.name); setMatch(e.target.value) } }}>
           <option value="">Choose…</option>
@@ -219,6 +239,8 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
         <NameSearch onPick={(r) => { setName(r.name); setKcal(r.kcal); setP(r.p); setPack(r.pack); setGrams(r.serving) }} />
       )}
       {!found && !offline && !inStore(code) && <p className="hint"><a href={`https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`} target="_blank" rel="noreferrer">Add it to Open Food Facts</a> so it scans for everyone.</p>}
+      <label>📷 Photograph the nutrition table<input type="file" accept="image/*" capture="environment" onChange={scanLabel} /></label>
+      {reading && <p className="note" role="status">{reading}</p>}
       <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="row">
         <label>kcal per 100 g<input type="number" inputMode="decimal" min="0" max="900" value={kcal} onChange={(e) => setKcal(e.target.value)} /></label>
