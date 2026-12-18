@@ -1,5 +1,8 @@
 // Kitchen stock: [{ id, food, name, grams }]. food is a key of FOODS or ''; grams null means "some, amount unknown".
 
+import { FOODS } from './data.js'
+const FOOD_IDS = new Set(Object.keys(FOODS))
+
 // Checked in order. The first rule rejects foods that only mention an ingredient ("apple juice", "milk chocolate").
 const MATCH = [
   ['', /chocolate|juice|crisps|chips|biscuit|cookie|sweets|soda|nutella|ice.?cream|cake/],
@@ -71,4 +74,16 @@ export function eatFromKitchen(data, items, servings = 1) {
   const pantry = cook(data.pantry, items, servings)
   const gone = ranOut(data.pantry, pantry)
   return { pantry, ticked: Object.fromEntries(Object.entries(data.ticked).filter(([id]) => !gone.includes(id))) }
+}
+
+// Rough cost of what is still to buy: the last price paid for each item, one pack each. Items never bought have no price.
+export function listCost(items, bought) {
+  let total = 0
+  const unpriced = []
+  for (const i of items) {
+    const last = bought.find((b) => b.price > 0 && (b.name.toLowerCase() === i.name.toLowerCase() || (FOOD_IDS.has(i.id) && use(guessFood(b.name)) === use(i.id))))
+    if (last) total += last.price
+    else unpriced.push(i.name)
+  }
+  return { total, unpriced }
 }

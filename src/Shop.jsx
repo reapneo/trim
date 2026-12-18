@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { today, portion, shoppingList } from './calc.js'
 import { amount } from './avoid.js'
+import { listCost } from './pantry.js'
 
 export async function share(text) {
   try {
@@ -21,6 +22,7 @@ export default function Shop({ data, update, goals }) {
   const spent = data.bought.filter((b) => b.date >= monday.toLocaleDateString('en-CA')).reduce((t, b) => t + b.price, 0)
 
   const left = items.filter((i) => !data.ticked[i.id]).length
+  const cost = listCost(items.filter((i) => !data.ticked[i.id]), data.bought)
   const atHome = (id) => {
     const have = data.pantry.filter((p) => p.food === id || (id === 'milk' && p.food === 'fullmilk'))
     if (!have.length) return ''
@@ -38,6 +40,7 @@ export default function Shop({ data, update, goals }) {
       <h1>Shopping list</h1>
       <p className="hint">Cheap foods for 7 days of your meal plan, one person. Works with no signal.</p>
       <p role="status"><b>{left ? `${left} of ${items.length} still to buy` : 'You have everything on the list 🎉'}</b></p>
+      {cost.total > 0 && <p className="hint">About {cost.total.toFixed(2)} at the last prices you paid{data.budget > 0 && cost.unpriced.length * 4 <= left && (cost.total > data.budget ? `, over your ${data.budget} budget` : `, within your ${data.budget} budget`)}. {cost.unpriced.length} item{cost.unpriced.length === 1 ? ' has' : 's have'} no price yet: scan them and enter what you paid. One pack of each.</p>}
       {aisles.map((a) => (
         <section key={a}>
           <h2>{a}</h2>

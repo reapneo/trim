@@ -115,6 +115,8 @@ export default function Move({ data, update }) {
       <button onClick={() => setPlaying(true)}>▶ Start workout</button>
       <p className="note">No exercise burns fat from one spot. Belly and FUPA shrink as your total body fat drops (food does most of that); these moves tone the muscle underneath. Stop for pain, dizziness or chest pain. Pregnant, recently gave birth or have a belly muscle gap: ask a doctor or physio first.</p>
       <p className="hint">The orange glow shows the muscles each move works.</p>
+      <details>
+        <summary>See each exercise ({moves.length})</summary>
       {moves.map((ex) => (
         <section key={ex.id}>
           <h2>{ex.name} <small>{ex.does}</small></h2>
@@ -123,6 +125,7 @@ export default function Move({ data, update }) {
           <p>{tip(ex, back)}</p>
         </section>
       ))}
+      </details>
       <Snore />
     </>
   )

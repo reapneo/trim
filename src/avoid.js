@@ -154,8 +154,18 @@ export function dress(recipe, avoid = []) {
 export const keeps = (items, avoid) => Object.keys(items).length > 1 || allowed(items, avoid)
 
 // The week of meals with replacements. Excluded one-ingredient snacks become another meal of similar calories.
+const kcal = (items) => Object.entries(items).reduce((t, [id, g]) => t + (FOODS[id].kcal * g) / 100, 0)
+
+// Other allowed dishes with the calories closest to a meal, nearest first, as [name, items] like mealPlan().
+export function alternatives(items, avoid = [], count = 5) {
+  return RECIPES.filter((r) => keeps(r.items, avoid))
+    .sort((a, b) => Math.abs(kcal(a.items) - kcal(items)) - Math.abs(kcal(b.items) - kcal(items)))
+    .map((r) => { const a = adapt(r.items, avoid); return [a.swaps.length ? nameFor(a.items) : r.name, a.items] })
+    .filter(([name], i, all) => all.findIndex((x) => x[0] === name) === i)
+    .slice(0, count)
+}
+
 export function mealPlan(avoid = []) {
-  const kcal = (items) => Object.entries(items).reduce((t, [id, g]) => t + (FOODS[id].kcal * g) / 100, 0)
   const pool = RECIPES.filter((r) => keeps(r.items, avoid))
   return PLAN.map((day, d) =>
     day.map((meal, i) => {

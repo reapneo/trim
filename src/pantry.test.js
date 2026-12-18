@@ -42,3 +42,21 @@ test('scanned items tick the list and finished ones untick', () => {
   assert.deepEqual(after.pantry, [{ id: 2, food: 'fullmilk', grams: 300 }])
   assert.deepEqual(missing([{ id: 1, food: 'fullmilk', grams: 500 }], { fullmilk: 200 }), [])
 })
+
+import { listCost } from './pantry.js'
+import { alternatives, hits } from './avoid.js'
+
+test('shopping cost uses the last price paid', () => {
+  const bought = [{ name: 'Tastic Wholegrain Brown Rice', price: 55 }, { name: 'Tastic Wholegrain Brown Rice', price: 49 }, { name: 'Free range eggs', price: 0 }]
+  const { total, unpriced } = listCost([{ id: 'rice', name: 'Brown rice' }, { id: 'eggs', name: 'Eggs' }, { id: 'x', name: 'Dish soap' }], bought)
+  assert.equal(total, 55) // newest first
+  assert.deepEqual(unpriced, ['Eggs', 'Dish soap'])
+})
+
+test('another meal never contains a food they do not eat', () => {
+  const items = { oats: 50, milk: 200 }
+  const alts = alternatives(items, ['fish', 'eggs'])
+  assert.ok(alts.length > 0)
+  for (const [name, i] of alts) assert.ok(!hits(name, ['fish', 'eggs']).length && !('eggs' in i) && !('pilchards' in i), name)
+  assert.equal(new Set(alts.map((a) => a[0])).size, alts.length)
+})

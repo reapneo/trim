@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
 import { missing, eatFromKitchen } from './pantry.js'
-import { dress, keeps, hits, mealPlan, amount, ingredient, stepsFor, extrasFor, extraLine } from './avoid.js'
+import { dress, keeps, hits, mealPlan, alternatives, amount, ingredient, stepsFor, extrasFor, extraLine } from './avoid.js'
 import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf, portion, serving } from './calc.js'
 
 export const addLog = (update, name, kcal, p, meal = mealOf()) =>
@@ -10,19 +10,36 @@ export const addLog = (update, name, kcal, p, meal = mealOf()) =>
 
 const HABITS = ['Logged everything I ate', 'Walked 30+ min / 8 000 steps', 'Protein at every meal', '2 litres of water', 'Slept 7+ hours']
 
+// The date of a weekday (0 = Monday) in the current week
+const dateOf = (day) => {
+  const d = new Date(today() + 'T12:00:00')
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + day)
+  return d.toLocaleDateString('en-CA')
+}
+
 // The meal plan for one weekday (0 = Monday), with amounts matched to the calorie target.
 export function DayMeals({ data, update, goals, day }) {
   const factor = portion(goals.kcal)
-  return mealPlan(data.avoid)[day].map((meal, i) => {
-    if (!meal) return null
-    const [name, items] = meal
+  return mealPlan(data.avoid)[day].map((base, i) => {
+    if (!base) return null
+    const key = `${dateOf(day)}:${i}`
+    const options = [base, ...alternatives(base[1], data.avoid).filter((o) => o[0] !== base[0])]
+    const at = Math.max(0, options.findIndex((o) => o[0] === data.swaps[key]))
+    const [name, items] = options[at]
     const { scaled, ...v } = serving(items, factor)
     const need = missing(data.pantry, scaled)
     const eaten = data.log.some((e) => e.date === today() && e.name === name)
+    // a second tap takes the meal back out of the log; the kitchen stock is not put back, edit it on the Cook tab
     const ate = () => {
+      if (eaten) return update((d) => ({ log: d.log.filter((e) => !(e.date === today() && e.name === name)) }))
       addLog(update, name, v.kcal, v.p)
       update((d) => eatFromKitchen(d, scaled))
     }
+    const swap = () => update((d) => {
+      const { [key]: _, ...rest } = d.swaps
+      const next = options[(at + 1) % options.length]
+      return { swaps: next === options[0] ? rest : { ...rest, [key]: next[0] } }
+    })
     return (
       <div key={i + name}>
         <div className="item">
@@ -32,13 +49,14 @@ export function DayMeals({ data, update, goals, day }) {
             <small>{Math.round(v.kcal)} kcal · {Math.round(v.p)} g protein</small>
             {data.pantry.length > 0 && !eaten && <small>{need.length ? `To get: ${need.map(ingredient).join(', ')}` : '✓ You have it all'}</small>}
           </span>
-          <button onClick={ate}>{eaten ? '✓ Eaten' : 'Ate it'}</button>
+          <button onClick={ate}>{eaten ? '✓ Eaten (tap to undo)' : 'Ate it'}</button>
         </div>
         <details>
           <summary>How to make it</summary>
           {extrasFor(scaled).map((x) => <p key={x[2]} className="hint">Also: {extraLine(x)}</p>)}
           <ol>{stepsFor(scaled).map((s) => <li key={s}>{s}</li>)}</ol>
         </details>
+        {!eaten && options.length > 1 && <button className="plain" onClick={swap}>🔄 Not this one: show another</button>}
       </div>
     )
   })
@@ -177,14 +195,6 @@ export default function Today({ data, update, goals }) {
       </section>
 
       <section>
-        <h2>Walking <small>{walked} min today</small></h2>
-        <div className="row">
-          {[10, 20, 30].map((m) => <button key={m} onClick={() => update((d) => ({ walk: { ...d.walk, [date]: (d.walk[date] || 0) + m } }))}>+{m} min</button>)}
-          <button className="plain" disabled={!walked} onClick={() => update((d) => ({ walk: { ...d.walk, [date]: 0 } }))}>Reset</button>
-        </div>
-      </section>
-
-      <section>
         <h2>Food</h2>
         <label>Meal<select value={meal} onChange={(e) => setMeal(e.target.value)}>{MEALS.map((m) => <option key={m}>{m}</option>)}</select></label>
         <form onSubmit={addFood} className="row">
@@ -243,6 +253,16 @@ export default function Today({ data, update, goals }) {
           </div>
         ))}
       </section>
+      <details>
+        <summary>Walking, a note for today, waist</summary>
+      <section>
+        <h2>Walking <small>{walked} min today</small></h2>
+        <div className="row">
+          {[10, 20, 30].map((m) => <button key={m} onClick={() => update((d) => ({ walk: { ...d.walk, [date]: (d.walk[date] || 0) + m } }))}>+{m} min</button>)}
+          <button className="plain" disabled={!walked} onClick={() => update((d) => ({ walk: { ...d.walk, [date]: 0 } }))}>Reset</button>
+        </div>
+      </section>
+
       <section>
         <h2>Note for today</h2>
         <input aria-label="Note for today" placeholder="How did today go? Cravings, sleep, mood…" value={data.notes[date] || ''} onChange={(e) => update((d) => ({ notes: { ...d.notes, [date]: e.target.value } }))} />
@@ -256,6 +276,7 @@ export default function Today({ data, update, goals }) {
           <button>Save</button>
         </form>
       </section>
+      </details>
     </>
   )
 }
