@@ -143,14 +143,20 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
   const [price, setPrice] = useState('')
   const [kj, setKj] = useState('')
   const [reading, setReading] = useState('')
+  const [shot, setShot] = useState('')
+  const [failed, setFailed] = useState(false)
+  useEffect(() => () => { if (shot) URL.revokeObjectURL(shot) }, [shot])
 
   const scanLabel = async (e) => {
     const file = e.target.files[0]
     e.target.value = ''
     if (!file) return
+    setShot(URL.createObjectURL(file))
+    setFailed(false)
     setReading('Reading the label… the first time takes longer.')
     try {
       const values = parseLabel(await readLabel(file))
+      if (!values) setFailed(true)
       if (!values) return setReading('Could not read it. Fill the frame with the table, flat and well lit, or type the figures.')
       setKcal(values.kcal)
       setP(values.p ?? '')
@@ -251,8 +257,9 @@ function Product({ code, found, data, update, onDone, onForget, offline, busy })
         <NameSearch onPick={(r) => { setName(r.name); setKcal(r.kcal); setP(r.p); setPack(r.pack); setGrams(r.serving) }} />
       )}
       {!found && !offline && !inStore(code) && <p className="hint"><a href={`https://world.openfoodfacts.org/cgi/product.pl?type=add&code=${code}`} target="_blank" rel="noreferrer">Add it to Open Food Facts</a> so it scans for everyone.</p>}
-      <label>📷 Photograph the nutrition table<input type="file" accept="image/*" capture="environment" onChange={scanLabel} /></label>
+      <label>{failed ? '📷 Take the photo again' : '📷 Photograph the nutrition table'}<input type="file" accept="image/*" capture="environment" onChange={scanLabel} /></label>
       {reading && <p className="note" role="status">{reading}</p>}
+      {shot && <img className="shot" src={shot} alt="The label photo you took" />}
       <label>Name<input value={name} onChange={(e) => setName(e.target.value)} /></label>
       <div className="row">
         <label>kcal per 100 g<input type="number" inputMode="decimal" min="0" max="900" value={kcal} onChange={(e) => setKcal(e.target.value)} /></label>

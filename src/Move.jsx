@@ -104,6 +104,7 @@ export default function Move({ data, update }) {
       </label>
       {back && <p className="note">Jumping, mountain climbers, crunches and leg flutters are left out. Move slowly and stop if pain increases. See a doctor first after an injury or surgery, and urgently for numbness, leg weakness, or loss of bladder or bowel control.</p>}
       <p className="hint">About {Math.round((moves.length * plan.rounds * (plan.work + plan.rest)) / 60)} minutes. Workouts finished so far: {done.length}</p>
+      <p className="hint">Last 4 weeks. A coloured square is a day you did a workout; the last one is today.</p>
       <div className="cal" aria-label="Last 28 days">
         {Array.from({ length: 28 }, (_, i) => new Date(Date.now() - (27 - i) * 864e5).toLocaleDateString('en-CA')).map((d) => <span key={d} title={d} className={data.habits[d]?.workout ? 'on' : ''} />)}
       </div>

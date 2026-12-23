@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { FOODS } from './data.js'
 import { RECIPES } from './recipes.js'
+import { saveBackup } from './store.js'
 import { missing, eatFromKitchen } from './pantry.js'
 import { dress, keeps, hits, mealPlan, alternatives, amount, ingredient, stepsFor, extrasFor, extraLine } from './avoid.js'
 import { today, nutrition, streak, weekStats, recents, bestStreak, mealOf, MEALS, bestFit, weeklyRate, proteinFix, tipOf, portion, serving } from './calc.js'
@@ -246,6 +247,7 @@ export default function Today({ data, update, goals }) {
           <input aria-label="Weight in kg" type="number" inputMode="decimal" step="0.1" min="30" max="350" required placeholder={`${goals.kg} kg`} value={kg} onChange={(e) => setKg(e.target.value)} />
           <button>Save</button>
         </form>
+        {lastWeigh?.date === date && (!data.lastBackup || (Date.parse(date) - Date.parse(data.lastBackup)) / 864e5 >= 7) && data.log.length > 0 && <p className="note">Keep your progress safe: it lives only on this phone. <button onClick={() => saveBackup(data, update)}>Save a backup</button></p>}
         {data.weights.length > 1 && data.weights.slice(-5).reverse().map((w) => (
           <div key={w.date} className="item">
             <span>{w.date}<small>{w.kg} kg</small></span>

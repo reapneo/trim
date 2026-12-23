@@ -29,3 +29,13 @@ export function useStore() {
   const update = (fn) => setData((d) => ({ ...d, ...fn(d) }))
   return [data, update]
 }
+
+export function saveBackup(data, update) {
+  const date = new Date().toLocaleDateString('en-CA')
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  a.download = `trim-backup-${date}.json`
+  a.click()
+  URL.revokeObjectURL(a.href)
+  update(() => ({ lastBackup: date }))
+}

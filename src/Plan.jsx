@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { GROUPS, hits, replacement, label } from './avoid.js'
 import { FOODS } from './data.js'
 import { today, week, weekStats, weeklyRate } from './calc.js'
-import { EMPTY, isBackup } from './store.js'
+import { EMPTY, isBackup, saveBackup } from './store.js'
 import { parseGarmin } from './garmin.js'
 import { DayMeals } from './Today.jsx'
 import { share } from './Shop.jsx'
@@ -110,15 +110,6 @@ export default function Plan({ data, update, goals }) {
     share(`My week ${week(data.start)} check-in: weight ${goals.kg} kg (${lost >= 0 ? 'down' : 'up'} ${Math.abs(lost).toFixed(1)} kg so far), food logged ${logged}/7 days, workouts ${workouts}/4${data.waist.length > 1 ? `, waist ${data.waist.at(-1).cm} cm (${(data.waist.at(-1).cm - data.waist[0].cm).toFixed(1)} cm since the start)` : ''}. Ask me how it went!`)
   }
 
-  const exportData = () => {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
-    a.download = `trim-backup-${today()}.json`
-    a.click()
-    URL.revokeObjectURL(a.href)
-    update(() => ({ lastBackup: today() }))
-  }
-
   const exportFood = () => {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob(['date,food,kcal,protein_g\n' + data.log.map((e) => `${e.date},"${e.name.replace(/"/g, '')}",${e.kcal},${e.p}`).join('\n')], { type: 'text/csv' }))
@@ -194,7 +185,7 @@ export default function Plan({ data, update, goals }) {
         <h2>Settings</h2>
         {editing ? <ProfileForm data={data} update={update} onSaved={() => setEditing(false)} /> : <button onClick={() => setEditing(true)}>Edit my details</button>}
         {(!data.lastBackup || Date.parse(today()) - Date.parse(data.lastBackup) > 30 * 864e5) && <p className="note">Your data lives only on this phone. Save a backup now and then.</p>}
-        <button onClick={exportData}>Save a backup</button>
+        <button onClick={() => saveBackup(data, update)}>Save a backup</button>
         <button onClick={exportFood}>Download my food log (CSV)</button>
         {install && <button onClick={() => install.prompt()}>📲 Install the app</button>}
         <label>Garmin watch: import activities<input type="file" accept=".csv,text/csv" onChange={importGarmin} /></label>
