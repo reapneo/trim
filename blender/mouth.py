@@ -41,7 +41,12 @@ M = {
     "lip": noise_bump(material("m_lip", (180, 84, 86), 0.32, 0.4), 500, 0.25),
     "tooth": material("m_tooth", (240, 236, 224), 0.15, 0.2),
     "hair": noise_bump(material("m_hair", (40, 26, 20), 0.45), 1400, 1.0),
+    "glow": material("m_glow", (255, 140, 20), 0.5),
 }
+# orange, as on the exercise animations: what is working and which way it goes
+_glow = M["glow"].node_tree.nodes["Principled BSDF"]
+_glow.inputs["Emission Color"].default_value = _glow.inputs["Base Color"].default_value
+_glow.inputs["Emission Strength"].default_value = 0.8
 
 
 def smooth_loop(pts, steps=8):
@@ -170,8 +175,8 @@ for rot, power in [((0, 55, -35), 2.6), ((0, 70, 50), 0.8)]:
     o.rotation_euler = [math.radians(a) for a in rot]
     scene.collection.objects.link(o)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-cam.data.type, cam.data.ortho_scale = "ORTHO", 0.165
-cam.location = (1, Y0 + 0.058, Z0 - 0.002)
+cam.data.type, cam.data.ortho_scale = "ORTHO", 0.122
+cam.location = (1, Y0 + 0.048, Z0 + 0.001)
 cam.rotation_euler = (math.radians(90), 0, math.radians(90))  # looking along -x, face to the left
 scene.collection.objects.link(cam)
 scene.camera = cam
@@ -187,25 +192,79 @@ def draw(shape):
     return [slab(t, "tongue", 0.7, 0.9, 0.35), slab(s, "palate", 0.6, 0.6, 0.25)]
 
 
+def band(pts, down=0.28):
+    """A glowing stripe just inside the edge that does the work."""
+    return slab(list(pts) + [(u, v - down) for u, v in reversed(pts)], "glow", 1.2, 0.2, 0.08)
+
+
+def arrow(path, width=0.22):
+    """A flat arrow along the path, head at its last point."""
+    pts = [Vector(p) for p in path]
+    side = lambda i: Vector((-(pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).y, (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).x)).normalized()
+    ahead = (pts[-1] - pts[-2]).normalized()
+    neck = pts[-1] - ahead * 0.55
+    body = pts[:-1] + [neck]
+    left = [p + side(i) * width / 2 for i, p in enumerate(body)]
+    right = [p - side(i) * width / 2 for i, p in enumerate(body)]
+    n = side(len(pts) - 1)
+    return slab([tuple(p) for p in left + [neck + n * 0.42, pts[-1], neck - n * 0.42] + right[::-1]], "glow", 1.6, 0.15, 0.04, curve=False)
+
+
+def cues(name, shape, leg):
+    """Highlight and arrow for one frame. leg is the keyframe being moved to."""
+    t, s = shape
+    if leg == 0:  # relaxing: nothing to do
+        return []
+    if name == "slide":
+        out = [band(t[0:3])]
+        if leg == 2:
+            out.append(arrow([(2.6, 0.5), (3.9, 0.75), (5.4, 0.45)]))
+        return out
+    if name == "suction":
+        return [band(t[1:6]), arrow([(3.4, -2.2), (3.4, -0.6)]), arrow([(5.2, -2.2), (5.2, -0.6)])]
+    if name == "backdown":
+        return [band(t[2:6]), arrow([(4.6, 1.3), (4.8, -0.4)]), arrow([(6.0, 0.5), (6.2, -1.2)])]
+    return [band([s[0], s[1], s[2], s[3]], 0.3), arrow([(6.9, 0.6), (7.3, 2.0)])]
+
+
+# the steps of one repetition: (keyframe to move to, seconds moving, seconds held).
+# src/snore.js counts along with the same timings; snore.test.js keeps the two in step.
+FPS = 20
+TIMING = {
+    "slide": [(1, 0.8, 0.7), (2, 2.5, 0.5), (0, 1.0, 0.5)],
+    "suction": [(1, 1.0, 5.0), (0, 1.0, 1.0)],
+    "backdown": [(1, 1.2, 2.0), (0, 1.2, 0.6)],
+    "aah": [(1, 1.0, 5.0), (0, 1.0, 1.0)],
+}
+
+
 for name, keys_ in MOVES.items():
-    loop = keys_ + [keys_[0]]
+    frames = []  # (shape, leg); held frames repeat the same entry and are copied, not rendered again
+    at = 0
+    for leg, moving, held in TIMING[name]:
+        a, b = keys_[at], keys_[leg]
+        n = round(moving * FPS)
+        frames += [((lerp(a[0], b[0], smooth(f / n)), lerp(a[1], b[1], smooth(f / n))), leg) for f in range(n)]
+        frames += [(b, leg)] * round(held * FPS)
+        at = leg
     if TEST:
-        frames = [keys_[-1]]
-    else:
-        frames = []
-        for a, b in zip(loop, loop[1:]):
-            frames += [(lerp(a[0], b[0], smooth(f / 18)), lerp(a[1], b[1], smooth(f / 18))) for f in range(18)]
-            frames += [b] * 6  # hold, as the exercise does
+        frames = [(keys_[-1], len(keys_) - 1)]
     tmp = os.path.join(HERE, "test") if TEST else tempfile.mkdtemp()
-    for i, shape in enumerate(frames):
-        objs = draw(shape)
-        scene.render.filepath = os.path.join(tmp, f"{name}.png" if TEST else f"{name}_{i:03d}.png")
+    last = None
+    for i, frame in enumerate(frames):
+        path = os.path.join(tmp, f"{name}.png" if TEST else f"{name}_{i:03d}.png")
+        if frame is last:
+            shutil.copyfile(os.path.join(tmp, f"{name}_{i - 1:03d}.png"), path)
+            continue
+        last = frame
+        objs = draw(frame[0]) + cues(name, *frame)
+        scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         for o in objs:
             bpy.data.objects.remove(o)
     if not TEST:
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0xeeeef2:s=480x480:r=24",
-                        "-framerate", "24", "-i", os.path.join(tmp, f"{name}_%03d.png"),
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c=0xeeeef2:s=480x480:r={FPS}",
+                        "-framerate", str(FPS), "-i", os.path.join(tmp, f"{name}_%03d.png"),
                         "-filter_complex", "[0][1]overlay=shortest=1:format=auto", "-c:v", "libwebp_anim", "-loop", "0",
                         "-q:v", "72", os.path.join(OUT, f"mouth-{name}.webp")], check=True)
         shutil.rmtree(tmp)
